@@ -128,4 +128,34 @@ export async function descargarExcelLote(batchId, nombreSugerido = "predicciones
   }
 }
 
+/**
+ * Envía una consulta al Copiloto Operativo (Agente de IA).
+ */
+export async function consultarAgente(mensaje) {
+  try {
+    const { data } = await api.post("/api/v1/agent/consultar", { mensaje });
+    return data;
+  } catch (error) {
+    throw new Error(extraerMensajeError(error));
+  }
+}
+
+/**
+ * Envía la decisión humana (aprobar / editar / rechazar) para reanudar una acción pausada.
+ */
+export async function aprobarAccionAgente({ checkpointId, decision, cambios = null, motivo = null, revisor = "Gerente de turno" }) {
+  try {
+    const { data } = await api.post("/api/v1/agent/aprobar", {
+      checkpoint_id: checkpointId,
+      decision,
+      cambios,
+      motivo,
+      revisor,
+    });
+    return data;
+  } catch (error) {
+    throw new Error(extraerMensajeError(error));
+  }
+}
+
 export default api;

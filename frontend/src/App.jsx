@@ -2,11 +2,13 @@ import { useState } from "react";
 import AnalizadorResenas from "./components/AnalizadorResenas.jsx";
 import AnalizadorLotes from "./components/AnalizadorLotes.jsx";
 import MetricasModelos from "./components/MetricasModelos.jsx";
+import AgenteRestaurantes from "./components/AgenteRestaurantes.jsx";
 
 const PESTANAS = [
   { id: "analizar", etiqueta: "Analizar reseña" },
   { id: "lotes", etiqueta: "Importar Excel / CSV" },
   { id: "metricas", etiqueta: "Métricas de modelos" },
+  { id: "agente", etiqueta: "Agente IA" },
 ];
 
 export default function App() {
@@ -49,6 +51,7 @@ export default function App() {
         {pestaña === "analizar" && <AnalizadorResenas />}
         {pestaña === "lotes" && <AnalizadorLotes />}
         {pestaña === "metricas" && <MetricasModelos />}
+        {pestaña === "agente" && <AgenteRestaurantes />}
       </main>
     </div>
   );
