@@ -72,12 +72,13 @@ Documentación interactiva: http://127.0.0.1:8000/docs
 | `GET /api/v1/metrics/compare` | Comparación con Naive Bayes y la línea base |
 | `GET /api/v1/health` | Estado del servicio y del modelo |
 | `POST /api/v1/agent/consultar` | Consulta al Copiloto IA (Router + Tool Use + Human in the loop) |
+| `POST /api/v1/agent/consultar-archivo` | Sube un `.csv`/`.xlsx` al Copiloto IA para procesar y analizar solo ese lote |
 | `POST /api/v1/agent/aprobar` | Aprobar, editar o rechazar una acción pausada por el agente |
 | `GET /api/v1/agent/traces` | Listado de trazas auditables de ejecución del agente |
 
 Si `artifacts/model.joblib` no existe, la API usa un modelo heurístico de respaldo en `/predict` y
-`/health` lo indica (`tipo_modelo`). En cambio, el agente (`predecir_real`) **exige el modelo real**
-y reporta explícitamente el fallo si no está disponible.
+`/health` lo indica (`tipo_modelo`). En cambio, el agente (`predecir_real` y `consultar_archivo`)
+**exige el modelo real** y reporta explícitamente el fallo si no está disponible.
 
 ## Configuración del Agente de IA
 

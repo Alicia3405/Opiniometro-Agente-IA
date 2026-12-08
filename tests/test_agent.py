@@ -320,3 +320,90 @@ def test_endpoints_fastapi_agente_integracion(tmp_path: Path):
             assert len(resp_traces.json()) >= 1
         finally:
             app.state.agente = agente_original
+
+
+def test_consultar_archivo_nuevo_analiza_solo_ese_lote(tmp_path: Path):
+    """Subir un archivo CSV directo al agente procesa y consulta únicamente ese batch_id."""
+    import re
+
+    servicio = ServicioPrediccion()
+    if not servicio.es_modelo_real:
+        pytest.skip("Requiere artifacts/model.joblib entrenado")
+
+    def responder_dinamico(tipo, mensajes, opciones):
+        if tipo == "estructurado":
+            return Ruta(
+                especialista="consulta_lotes",
+                confianza=0.97,
+                motivo="Archivo recién subido para análisis de alertas",
+            )
+        # Primera llamada de herramienta: extraer el batch_id real asignado al archivo
+        if len(mensajes) == 1:
+            texto = mensajes[0]["content"]
+            match = re.search(r"batch_id='([a-f0-9]+)'", texto)
+            assert match is not None
+            bid = match.group(1)
+            # Verificar que cuando hay archivo adjunto solo se expone consultar_alertas_lote
+            nombres_tools = [h.nombre for h in opciones.get("herramientas") or []]
+            assert nombres_tools == ["consultar_alertas_lote"]
+            return guion_herramienta("consultar_alertas_lote", {"batch_id": bid})
+        return guion_texto("Archivo recién subido analizado con éxito.")
+
+    with TestClient(app) as client:
+        agente_original = app.state.agente
+        try:
+            app.state.agente = CopilotoRestaurantes(
+                servicio=servicio,
+                config=_config_temporal(tmp_path),
+                cliente=ClienteGuion(responder=responder_dinamico),
+            )
+            csv_bytes = (
+                "reseña,sucursal\n"
+                "Pésima experiencia, comida fría y demora,Norte\n"
+                "Excelente comida y atención muy amable,Sur\n"
+            ).encode("utf-8")
+
+            resp = client.post(
+                "/api/v1/agent/consultar-archivo",
+                files={"file": ("mi_nuevo_lote.csv", csv_bytes, "text/csv")},
+                data={"mensaje": "Resume las alertas de este archivo nuevo"},
+            )
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["estado"] == "COMPLETED"
+            assert data["lote_adjunto"] is not None
+            assert data["lote_adjunto"]["nombre_archivo"] == "mi_nuevo_lote.csv"
+            assert data["lote_adjunto"]["total_filas"] == 2
+            tools = data["traza"]["herramientas_ejecutadas"]
+            assert len(tools) == 1
+            assert tools[0]["nombre"] == "consultar_alertas_lote"
+            assert tools[0]["argumentos"]["batch_id"] == data["lote_adjunto"]["batch_id"]
+        finally:
+            app.state.agente = agente_original
+
+
+def test_consultar_archivo_falla_sin_modelo_real(tmp_path: Path):
+    """Si falta model.joblib, consultar_archivo devuelve ERROR sin respaldo heurístico."""
+    servicio_caido = ServicioPrediccion(ruta_modelo=tmp_path / "inexistente.joblib")
+    agente = CopilotoRestaurantes(
+        servicio=servicio_caido,
+        config=_config_temporal(tmp_path),
+        cliente=ClienteGuion([]),
+    )
+    csv_bytes = "reseña,sucursal\nMuy rica comida,Centro\n".encode("utf-8")
+    res = agente.consultar_archivo(csv_bytes, "lote_sin_modelo.csv")
+    assert res.estado == "ERROR"
+    assert res.lote_adjunto is None
+    assert "no está disponible" in res.respuesta.lower()
+    assert len(res.traza["errores"]) >= 1
+
+
+def test_consultar_archivo_rechaza_extension_invalida():
+    """POST /api/v1/agent/consultar-archivo rechaza extensiones no soportadas con 400."""
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/v1/agent/consultar-archivo",
+            files={"file": ("notas.txt", b"contenido cualquiera", "text/plain")},
+        )
+        assert resp.status_code == 400
+

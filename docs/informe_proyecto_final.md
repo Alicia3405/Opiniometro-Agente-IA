@@ -19,9 +19,9 @@ Extender la aplicación web **Opiniómetro de Restaurantes** del primer parcial 
 ### 1.2 Caso de Uso: *Copiloto Operativo de Reseñas y Sucursales*
 * **Tarea concreta:** Asistir a gerentes o encargados de restaurantes en dos flujos operativos reales:
   1. **Auditoría individual de reseñas:** Clasificar una opinión de comensal usando el modelo ML real del primer parcial, interpretar las palabras clave determinantes (pesos TF-IDF × coeficientes) y, cuando se detecta una queja negativa, proponer el registro de una acción operativa formal y un borrador de respuesta al cliente sujeto a supervisión humana.
-  2. **Monitoreo de lotes y métricas:** Consultar los lotes CSV/Excel procesados previamente, obtener diagnósticos de alertas por sucursal (`NORMAL <15%`, `ATENCION 15-25%`, `CRITICO >25%`) y reportar métricas oficiales de evaluación de los modelos.
+  2. **Monitoreo de lotes, archivos recién subidos y métricas:** Procesar un archivo CSV/Excel adjunto directamente en el agente (analizando exclusivamente ese `batch_id` recién creado), o consultar lotes previos, alertas por sucursal (`NORMAL <15%`, `ATENCION 15-25%`, `CRITICO >25%`) y métricas oficiales de evaluación.
 * **Información de entrada:**
-  * Solicitud en lenguaje natural ingresada desde la pestaña web **Copiloto IA (Agente)** (o vía `POST /api/v1/agent/consultar`), con historial conversacional opcional para responder aclaraciones y enlace directo desde **Analizador en Vivo** e **Importar Excel / CSV**.
+  * Solicitud en lenguaje natural (y archivo `.csv` / `.xlsx` adjunto opcional) ingresada desde la pestaña web **Copiloto IA (Agente)** (vía `POST /api/v1/agent/consultar` o `POST /api/v1/agent/consultar-archivo`), con historial conversacional opcional para aclaraciones y enlace directo desde **Analizador en Vivo** e **Importar Excel / CSV**.
   * Decisión humana (`aprobar`, `editar` o `rechazar`) vía `POST /api/v1/agent/aprobar` cuando el agente entra en pausa de supervisión.
 * **Resultado verificable que recibe el usuario:**
   * Estado explícito de ejecución (`COMPLETED`, `WAITING_APPROVAL`, `NEEDS_INFO`, `OUT_OF_SCOPE`, `ERROR`).
@@ -37,14 +37,15 @@ Extender la aplicación web **Opiniómetro de Restaurantes** del primer parcial 
 La integración cubre las tres capas de la aplicación sin reemplazar el modelo del primer parcial por el LLM:
 
 1. **Servicio ML sin respaldo silencioso ([api/service.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/service.py)):**
-   * Se añadió `ServicioPrediccion.predecir_real(texto)` (`permitir_respaldo=False`), el cual exige que `artifacts/model.joblib` esté cargado y operativo; ante ausencia o falla de inferencia lanza `ServicioPrediccionNoDisponibleError` en lugar de caer en silencio al modelo heurístico.
+   * Se añadió `ServicioPrediccion.predecir_real(texto)` (`permitir_respaldo=False`) y `procesar_archivo_tabular(..., permitir_respaldo=False)`, exigiendo que `artifacts/model.joblib` esté cargado y operativo; ante ausencia o falla de inferencia lanzan `ServicioPrediccionNoDisponibleError` en lugar de caer en silencio al modelo heurístico.
    * Se añadió `ServicioPrediccion.listar_lotes()` y `GET /api/v1/batches` para permitir que el agente descubra lotes disponibles.
 2. **Backend FastAPI ([api/routers/agent.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/routers/agent.py), [api/schemas.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/schemas.py), [api/main.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/main.py)):**
    * `POST /api/v1/agent/consultar`: valida entrada, ejecuta `CopilotoRestaurantes.consultar()` y retorna diagnóstico + traza.
+   * `POST /api/v1/agent/consultar-archivo`: recibe un `.csv` o `.xlsx`, lo clasifica con el modelo ML real y ejecuta `CopilotoRestaurantes.consultar_archivo()` acotado exclusivamente al `batch_id` recién generado.
    * `POST /api/v1/agent/aprobar`: reanuda puntos de control pausados mediante `CopilotoRestaurantes.reanudar()`.
    * `GET /api/v1/agent/traces`: expone las trazas guardadas para auditoría.
 3. **Frontend React ([frontend/src/components/AgenteRestaurantes.jsx](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/frontend/src/components/AgenteRestaurantes.jsx), [App.jsx](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/frontend/src/App.jsx)):**
-   * Pestaña **Copiloto IA (Agente)** con diseño responsivo de 3 columnas: (1) consulta con 5 escenarios demo + diagnóstico del enrutador y medidor ML real, (2) panel interactivo de supervisión humana (HITL) editable, y (3) visor paso a paso de la traza con exportación JSON.
+   * Pestaña **Copiloto IA (Agente)** con diseño responsivo de 3 columnas: (1) consulta con 5 escenarios demo y adjunto directo de archivos `.csv`/`.xlsx` + diagnóstico del enrutador, medidor ML real y descarga del Excel procesado, (2) panel interactivo de supervisión humana (HITL) editable, y (3) visor paso a paso de la traza con exportación JSON.
 
 ---
 
@@ -103,7 +104,7 @@ flowchart TD
 
 ## 6. Matriz de Pruebas Reproducibles y Registros de Ejecución Reales
 
-Las pruebas automatizadas se encuentran en [tests/test_agent.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/tests/test_agent.py) (`python -m pytest -q`: **77 pruebas aprobadas** usando `ClienteGuion` sin red). Adicionalmente, se ejecutaron los **5 escenarios en vivo** contra `ServicioPrediccion` real y Gemini, obteniendo los siguientes resultados observados y registros:
+Las pruebas automatizadas se encuentran en [tests/test_agent.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/tests/test_agent.py) (`python -m pytest -q`: **80 pruebas aprobadas** usando `ClienteGuion` sin red, incluyendo el análisis acotado de archivos `.csv`/`.xlsx` recién subidos). Adicionalmente, se ejecutaron los **5 escenarios en vivo** contra `ServicioPrediccion` real y Gemini, obteniendo los siguientes resultados observados y registros:
 
 | # | Escenario del enunciado | Entrada | Resultado esperado | Resultado observado (en vivo) | Trace ID y registro resumido |
 |---|---|---|---|---|---|
