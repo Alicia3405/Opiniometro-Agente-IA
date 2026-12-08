@@ -131,9 +131,13 @@ export async function descargarExcelLote(batchId, nombreSugerido = "predicciones
 /**
  * Envía una consulta al Copiloto Operativo (Agente de IA).
  */
-export async function consultarAgente(mensaje) {
+export async function consultarAgente(mensaje, historial = null) {
   try {
-    const { data } = await api.post("/api/v1/agent/consultar", { mensaje });
+    const payload = { mensaje };
+    if (Array.isArray(historial) && historial.length > 0) {
+      payload.historial = historial;
+    }
+    const { data } = await api.post("/api/v1/agent/consultar", payload);
     return data;
   } catch (error) {
     throw new Error(extraerMensajeError(error));

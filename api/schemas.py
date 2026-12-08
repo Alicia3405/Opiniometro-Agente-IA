@@ -286,6 +286,13 @@ class ListaLotesResponse(BaseModel):
 # DTOs para el Agente de IA (Copiloto Operativo)
 # ============================================================================
 
+class MensajeHistorialDTO(BaseModel):
+    """Turno previo de conversación para mantener contexto ante aclaraciones."""
+
+    rol: Literal["user", "assistant"]
+    texto: str = Field(..., min_length=1, max_length=4000)
+
+
 class AgenteConsultaRequest(BaseModel):
     """Solicitud principal al agente desde la interfaz web o API."""
 
@@ -297,6 +304,10 @@ class AgenteConsultaRequest(BaseModel):
         json_schema_extra={
             "example": "Analiza esta reseña: La pasta estaba deliciosa, pero tardaron 50 minutos y el mesero fue grosero."
         },
+    )
+    historial: Optional[List[MensajeHistorialDTO]] = Field(
+        default=None,
+        description="Turnos previos opcionales para responder preguntas de aclaración.",
     )
 
 

@@ -240,6 +240,35 @@ def test_validacion_limites_entrada(tmp_path: Path):
     assert len(cliente_guion.llamadas_realizadas) == 0
 
 
+def test_continuacion_con_historial_tras_aclaracion(tmp_path: Path):
+    """Si el usuario responde tras una aclaración, el contexto previo viaja al enrutador."""
+    servicio = ServicioPrediccion()
+    if not servicio.es_modelo_real:
+        pytest.skip("Requiere artifacts/model.joblib entrenado")
+
+    cliente_guion = ClienteGuion([
+        Ruta(especialista="auditoria_resena", confianza=0.95, motivo="Usuario entregó la reseña solicitada"),
+        guion_herramienta("clasificar_resena_ml", {"texto": "El ceviche estuvo increíble."}),
+        guion_texto("Reseña positiva confirmada con el modelo real."),
+    ])
+
+    agente = CopilotoRestaurantes(servicio=servicio, config=_config_temporal(tmp_path), cliente=cliente_guion)
+    res = agente.consultar(
+        "El ceviche estuvo increíble.",
+        historial=[
+            {"rol": "user", "texto": "Analiza esta reseña"},
+            {"rol": "assistant", "texto": "Por favor indícame el texto de la reseña."},
+        ],
+    )
+
+    assert res.estado == "COMPLETED"
+    assert res.clasificacion_ml["clase"] == "positivo"
+    # Verificar que el router recibió el contexto previo
+    primer_mensaje_router = cliente_guion.llamadas_realizadas[0]["mensajes"]
+    assert "Contexto previo" in primer_mensaje_router
+
+
+
 def test_endpoints_fastapi_agente_integracion(tmp_path: Path):
     """Verifica POST /api/v1/agent/consultar, /aprobar y GET /traces usando TestClient."""
     with TestClient(app) as client:

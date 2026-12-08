@@ -134,7 +134,11 @@ class CopilotoRestaurantes:
         traza.guardar(self.config.dir_trazas)
         return traza.a_dict()
 
-    def consultar(self, mensaje: str) -> ResultadoAgente:
+    def consultar(
+        self,
+        mensaje: str,
+        historial: list[dict[str, str]] | None = None,
+    ) -> ResultadoAgente:
         """Procesa una nueva solicitud de usuario aplicando Router + Tool Use + HITL."""
         inicio = time.perf_counter()
         traza = TrazaEjecucion(mensaje)
@@ -151,9 +155,19 @@ class CopilotoRestaurantes:
             )
         traza.agregar("validacion", "Entrada validada correctamente", longitud=len(mensaje.strip()))
 
+        # Construir contexto breve si el usuario está respondiendo a una aclaración previa
+        texto_para_enrutar = mensaje.strip()
+        if historial:
+            ultimos = historial[-4:]
+            resumen_previo = "\n".join(
+                f"{item.get('rol', 'user')}: {item.get('texto', '')}" for item in ultimos if item.get("texto")
+            )
+            if resumen_previo:
+                texto_para_enrutar = f"Contexto previo:\n{resumen_previo}\n\nMensaje actual:\n{mensaje.strip()}"
+
         # 2. Patrón 7: Router
         try:
-            ruta: Ruta = self.enrutador.clasificar(mensaje.strip())
+            ruta: Ruta = self.enrutador.clasificar(texto_para_enrutar)
         except ErrorConfiguracionLLM as exc:
             traza.agregar("error", "Falta configuración de API key LLM", error=str(exc))
             return ResultadoAgente(
@@ -232,7 +246,14 @@ class CopilotoRestaurantes:
                 ["listar_lotes_recientes", "consultar_alertas_lote", "consultar_metricas_modelo"]
             )
 
-        mensajes: list[dict[str, Any]] = [{"role": "user", "content": mensaje.strip()}]
+        mensajes: list[dict[str, Any]] = []
+        if historial:
+            for item in historial[-4:]:
+                texto_h = (item.get("texto") or "").strip()
+                if texto_h:
+                    rol_h = "model" if item.get("rol") == "assistant" else "user"
+                    mensajes.append({"role": rol_h, "text": texto_h})
+        mensajes.append({"role": "user", "content": mensaje.strip()})
         return self._ejecutar_bucle(
             mensajes=mensajes,
             sistema=sistema,

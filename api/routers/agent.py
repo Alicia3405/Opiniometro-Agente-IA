@@ -57,7 +57,8 @@ def consultar_agente(
     request: AgenteConsultaRequest,
     agente: CopilotoRestaurantes = Depends(obtener_agente_copiloto),
 ) -> AgenteResponse:
-    resultado = agente.consultar(request.mensaje)
+    historial_dicts = [m.model_dump() for m in request.historial] if request.historial else None
+    resultado = agente.consultar(request.mensaje, historial=historial_dicts)
     return _a_dto(resultado)
 
 

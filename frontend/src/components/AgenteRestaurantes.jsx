@@ -6,7 +6,7 @@ const ESCENARIOS_DEMO = [
     etiqueta: "1. Queja (Modelo ML + HITL)",
     color: "bg-rose-500",
     mensaje:
-      "Analiza esta reseña de la sucursal Norte: La lasaña estaba deliciosa, pero tardaron 50 minutos y el mesero fue muy grosero.",
+      "Analiza esta reseña de la sucursal Norte: Pésima experiencia, tardaron más de 45 minutos, la comida llegó fría y el mesero fue muy grosero.",
   },
   {
     etiqueta: "2. Reseña positiva (Automático)",
@@ -44,7 +44,9 @@ export default function AgenteRestaurantes() {
   const [cargando, setCargando] = useState(false);
   const [errorRed, setErrorRed] = useState(null);
   const [resultado, setResultado] = useState(null);
+  const [historial, setHistorial] = useState([]);
   const [mostrarTraza, setMostrarTraza] = useState(true);
+  const [trazaCopiada, setTrazaCopiada] = useState(false);
 
   // Campos editables para Human-in-the-loop
   const [respuestaEditada, setRespuestaEditada] = useState("");
@@ -63,17 +65,38 @@ export default function AgenteRestaurantes() {
   const handleConsultar = async (e) => {
     e?.preventDefault();
     if (!mensaje.trim() || cargando) return;
+    const textoUsuario = mensaje.trim();
     setCargando(true);
     setErrorRed(null);
+    setTrazaCopiada(false);
     try {
-      const data = await consultarAgente(mensaje.trim());
+      const data = await consultarAgente(textoUsuario, historial);
       setResultado(data);
       sincronizarCamposPropuesta(data);
+      setHistorial((prev) => [
+        ...prev,
+        { rol: "user", texto: textoUsuario },
+        { rol: "assistant", texto: data.respuesta },
+      ]);
+      if (data.estado === "NEEDS_INFO") {
+        setMensaje("");
+      }
     } catch (err) {
       setErrorRed(err.message);
       setResultado(null);
     } finally {
       setCargando(false);
+    }
+  };
+
+  const handleCopiarTraza = async () => {
+    if (!resultado?.traza) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(resultado.traza, null, 2));
+      setTrazaCopiada(true);
+      setTimeout(() => setTrazaCopiada(false), 2000);
+    } catch {
+      // Ignorar si el navegador restringe portapapeles
     }
   };
 
@@ -133,6 +156,7 @@ export default function AgenteRestaurantes() {
               type="button"
               onClick={() => {
                 setMensaje(ej.mensaje);
+                setHistorial([]);
                 setErrorRed(null);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
@@ -167,11 +191,12 @@ export default function AgenteRestaurantes() {
                   onClick={() => {
                     setMensaje("");
                     setResultado(null);
+                    setHistorial([]);
                     setErrorRed(null);
                   }}
                   className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
                 >
-                  Limpiar
+                  Nueva consulta
                 </button>
               )}
             </div>
@@ -440,9 +465,18 @@ export default function AgenteRestaurantes() {
                     )}
 
                   <div className="space-y-1.5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                      Secuencia de eventos
-                    </p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                        Secuencia de eventos
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleCopiarTraza}
+                        className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                      >
+                        {trazaCopiada ? "Traza copiada" : "Copiar JSON de traza"}
+                      </button>
+                    </div>
                     <ol className="space-y-1.5">
                       {(resultado.traza.eventos || []).map((ev) => (
                         <li
@@ -458,6 +492,21 @@ export default function AgenteRestaurantes() {
                       ))}
                     </ol>
                   </div>
+
+                  {resultado.traza.uso_tokens && resultado.traza.uso_tokens.llamadas > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-[11px] text-stone-500">
+                      <span>
+                        Llamadas LLM: <strong>{resultado.traza.uso_tokens.llamadas}</strong> · Tokens entrada:{" "}
+                        <strong>{resultado.traza.uso_tokens.tokens_entrada}</strong> · Tokens salida:{" "}
+                        <strong>{resultado.traza.uso_tokens.tokens_salida}</strong>
+                      </span>
+                      {resultado.traza.errores?.length > 0 && (
+                        <span className="font-semibold text-rose-700">
+                          Errores registrados: {resultado.traza.errores.length}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </section>

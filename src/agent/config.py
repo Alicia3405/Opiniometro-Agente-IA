@@ -10,8 +10,8 @@ from dotenv import dotenv_values
 
 from src.config import ARTIFACTS_DIR, BASE_DIR
 
-MODELO_GEMINI_DEFECTO = "gemini-2.5-flash"
-MODELO_ROUTER_DEFECTO = "gemini-2.5-flash"
+MODELO_GEMINI_DEFECTO = "gemini-3.5-flash"
+MODELO_ROUTER_DEFECTO = "gemini-3.5-flash-lite"
 
 
 @dataclass(frozen=True)

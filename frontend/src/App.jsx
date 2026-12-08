@@ -26,10 +26,10 @@ export default function App() {
               Análisis de sentimiento en reseñas
             </h1>
             <p className="mt-1 text-sm text-stone-500">
-              Clasificación positivo / negativo con FastAPI, Naive Bayes y Regresión Logística.
+              Clasificación positivo / negativo con FastAPI, Machine Learning y Agente IA.
             </p>
           </div>
-          <nav className="flex rounded-full border border-stone-200 bg-stone-50 p-1">
+          <nav className="flex flex-wrap gap-1 rounded-2xl sm:rounded-full border border-stone-200 bg-stone-50 p-1">
             {PESTANAS.map((item) => (
               <button
                 key={item.id}

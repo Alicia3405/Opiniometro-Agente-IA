@@ -192,7 +192,7 @@ class ClienteGemini:
         if getattr(resp, "candidates", None):
             raw_content = resp.candidates[0].content
             if raw_content is not None and hasattr(raw_content, "model_dump"):
-                raw_content_dict = raw_content.model_dump(exclude_none=True)
+                raw_content_dict = raw_content.model_dump(mode="json", exclude_none=True)
             if raw_content and getattr(raw_content, "parts", None):
                 for part in raw_content.parts:
                     if getattr(part, "thought", False) and getattr(part, "text", None):
