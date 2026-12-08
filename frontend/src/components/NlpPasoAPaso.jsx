@@ -71,17 +71,56 @@ export default function NlpPasoAPaso({ preprocesamiento, palabrasClave = [] }) {
   };
 
   return (
-    <section className="rounded-2xl border border-stone-200/80 bg-white p-6 shadow-sm sm:p-7">
+    <section className="rounded-2xl border border-[#e5dfd2] bg-white p-6 shadow-sm sm:p-7">
       <div className="flex items-center justify-between border-b border-stone-100 pb-4">
         <div>
-          <h3 className="text-lg font-bold text-stone-900">Pipeline NLP Paso a Paso</h3>
+          <h3 className="text-lg font-bold text-[#1b241e]">Pipeline NLP Paso a Paso</h3>
           <p className="text-xs text-stone-500">
             Inspección didáctica de la transformación: Texto → Normalización → Tokens → Lemas → TF-IDF.
           </p>
         </div>
-        <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-xs text-stone-600">
+        <span className="rounded-full border border-[#e5dfd2] bg-[#faf8f2] px-3 py-0.5 font-mono text-xs font-semibold text-[#14281d]">
           5 fases
         </span>
+      </div>
+
+      {/* Stepper visual horizontal de 5 fases */}
+      <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-[#e5dfd2] bg-[#faf8f2] p-3 sm:grid-cols-5">
+        {pasos.map((p) => {
+          const activo = pasoAbierto === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => togglePaso(p.id)}
+              className={`flex flex-col items-center rounded-xl px-2 py-2.5 text-center transition ${
+                activo
+                  ? "bg-white shadow-xs ring-1 ring-[#c84b17]"
+                  : "hover:bg-white/70"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs font-bold ${
+                  activo
+                    ? "bg-[#14281d] text-[#e4c173]"
+                    : "bg-[#c84b17] text-white"
+                }`}
+              >
+                {p.id}
+              </span>
+              <span className="mt-1.5 text-[11px] font-semibold text-stone-800 line-clamp-1">
+                {p.titulo.split(" ")[0]}
+              </span>
+              <span className="text-[10px] text-stone-500">
+                {p.tipo === "tags"
+                  ? `${Array.isArray(p.contenido) ? p.contenido.length : 0} items`
+                  : p.tipo === "pesos"
+                  ? `${Array.isArray(p.contenido) ? p.contenido.length : 0} pesos`
+                  : "texto"}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-4 divide-y divide-stone-100">

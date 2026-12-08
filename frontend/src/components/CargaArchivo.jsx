@@ -69,10 +69,10 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
   };
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+    <section className="rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#14281d] bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-stone-900">
+          <h2 className="text-lg font-bold text-[#1b241e]">
             Importar Reseñas desde Excel o CSV
           </h2>
           <p className="text-sm text-stone-500">
@@ -202,7 +202,7 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
           <button
             type="submit"
             disabled={!archivo || cargando}
-            className="flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl bg-[#c84b17] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a63a0e] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cargando ? (
               <>

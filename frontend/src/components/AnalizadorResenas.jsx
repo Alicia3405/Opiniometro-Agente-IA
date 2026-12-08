@@ -22,7 +22,7 @@ const EJEMPLOS = [
   },
 ];
 
-export default function AnalizadorResenas() {
+export default function AnalizadorResenas({ onAuditarConAgente }) {
   const [texto, setTexto] = useState("");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
@@ -60,21 +60,21 @@ export default function AnalizadorResenas() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all sm:p-7">
+    <div className="mx-auto max-w-5xl space-y-6">
+      <section className="rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#14281d] bg-white p-5 shadow-sm transition-all sm:p-7">
         <div className="flex flex-col gap-1 border-b border-stone-100 pb-4">
-          <h2 className="text-xl font-bold tracking-tight text-stone-900">
+          <h2 className="text-xl font-bold tracking-tight text-[#1b241e]">
             Analizador de Reseñas en Tiempo Real
           </h2>
           <p className="text-sm text-stone-500">
-            Escribe o selecciona una reseña gastronómica para clasificar su polaridad mediante PLN y modelos de Machine Learning.
+            Diagnóstico instantáneo de satisfacción mediante PLN y modelo real de Machine Learning.
           </p>
         </div>
 
         {/* Ejemplos rápidos para la defensa / pruebas */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-stone-400">
-            Probar ejemplo:
+            Ejemplos rápidos:
           </span>
           {EJEMPLOS.map((ej, idx) => (
             <button
@@ -84,7 +84,7 @@ export default function AnalizadorResenas() {
                 setTexto(ej.texto);
                 setError(null);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-100 active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e5dfd2] bg-[#faf8f2] px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-100 active:scale-95"
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
@@ -137,7 +137,7 @@ export default function AnalizadorResenas() {
             <button
               type="submit"
               disabled={cargando || !esValido}
-              className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-6 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-stone-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#c84b17] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a63a0e] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {cargando ? (
                 <>
@@ -173,7 +173,11 @@ export default function AnalizadorResenas() {
 
       {resultado && (
         <div className="space-y-6 transition-all duration-300">
-          <ResultadoSentimiento resultado={resultado} />
+          <ResultadoSentimiento
+            resultado={resultado}
+            textoOriginal={texto.trim()}
+            onAuditarConAgente={onAuditarConAgente}
+          />
           <NlpPasoAPaso
   preprocesamiento={{
     ...resultado.preprocesamiento,

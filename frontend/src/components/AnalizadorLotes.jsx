@@ -9,7 +9,7 @@ import {
   obtenerAlertasLote,
 } from "../services/api.js";
 
-export default function AnalizadorLotes() {
+export default function AnalizadorLotes({ onConsultarLoteEnAgente }) {
   const [cargando, setCargando] = useState(false);
   const [progreso, setProgreso] = useState(null);
   const [error, setError] = useState(null);
@@ -151,7 +151,7 @@ export default function AnalizadorLotes() {
           </div>
 
           {/* 1. Resumen Estadístico con Descarga Excel */}
-          <ResumenLote lote={lote} />
+          <ResumenLote lote={lote} onConsultarLoteEnAgente={onConsultarLoteEnAgente} />
 
           {/* 2. Alertas por Sucursal (si existen sedes en el archivo) */}
           {alertas && <AlertasSucursal alertasData={alertas} />}

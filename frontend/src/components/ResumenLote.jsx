@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { descargarExcelLote } from "../services/api.js";
 
-export default function ResumenLote({ lote }) {
+export default function ResumenLote({ lote, onConsultarLoteEnAgente }) {
   const [descargando, setDescargando] = useState(false);
   const [errorDescarga, setErrorDescarga] = useState(null);
 
@@ -61,7 +61,21 @@ export default function ResumenLote({ lote }) {
         </div>
 
         {archivo_descargable && (
-          <div className="flex flex-col items-start sm:items-end gap-1.5">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {onConsultarLoteEnAgente && (
+              <button
+                type="button"
+                onClick={() =>
+                  onConsultarLoteEnAgente(
+                    `Analiza el lote ${batch_id} y resume sus alertas operativas por sucursal.`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#14281d]/20 bg-[#f7f4ec] px-3.5 py-2.5 text-xs font-semibold text-[#14281d] transition hover:bg-[#14281d] hover:text-white"
+              >
+                <span>Consultar lote en Copiloto IA</span>
+              </button>
+            )}
+            <div className="flex flex-col items-start sm:items-end gap-1.5">
             <button
               type="button"
               onClick={handleDescargar}
@@ -93,6 +107,7 @@ export default function ResumenLote({ lote }) {
             <span className="text-[11px] text-stone-400">
               Incluye las 4 columnas de diagnóstico calculadas
             </span>
+            </div>
           </div>
         )}
       </div>

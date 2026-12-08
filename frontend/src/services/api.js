@@ -53,6 +53,15 @@ export async function obtenerMetricas() {
   }
 }
 
+export async function obtenerEstadoSalud() {
+  try {
+    const { data } = await api.get("/api/v1/health");
+    return data;
+  } catch (error) {
+    throw new Error(extraerMensajeError(error));
+  }
+}
+
 /**
  * Sube un archivo .xlsx, .xls o .csv para análisis de sentimiento en lote.
  * Retorna el estado y resultados del lote (LoteEstadoResponse).

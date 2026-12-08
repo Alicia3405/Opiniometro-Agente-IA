@@ -2,13 +2,16 @@
 
 @theme {
   --font-sans: "Segoe UI", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1c1917;
-  --color-muted: #78716c;
-  --color-paper: #faf7f2;
+  --color-ink: #1b241e;
+  --color-muted: #6b726c;
+  --color-paper: #f7f4ec;
   --color-card: #ffffff;
-  --color-line: #e7e0d6;
-  --color-brand: #c2410c;
-  --color-brand-dark: #9a3412;
+  --color-line: #e5dfd2;
+  --color-forest: #14281d;
+  --color-forest-soft: #1e3a2b;
+  --color-brand: #c84b17;
+  --color-brand-dark: #a63a0e;
+  --color-gold: #e4c173;
 }
 
 html,
@@ -19,11 +22,8 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1200px 500px at 10% -10%, #ffedd5 0%, transparent 55%),
-    radial-gradient(900px 420px at 100% 0%, #dcfce7 0%, transparent 50%),
-    #faf7f2;
-  color: #1c1917;
+  background: #f7f4ec;
+  color: #1b241e;
   font-family: var(--font-sans);
 }
 
@@ -31,7 +31,7 @@ body {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  border: 1px solid #e7e0d6;
+  border: 1px solid #e5dfd2;
   background: #fff;
   padding: 0.2rem 0.6rem;
   font-size: 0.75rem;

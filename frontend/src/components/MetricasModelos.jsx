@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../services/api.js";
 
 const valido = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -117,9 +117,9 @@ export default function MetricasModelos() {
 
   return (
     <section className="space-y-5" aria-busy={cargando}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#14281d] bg-white p-5 shadow-sm sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-lg font-semibold text-stone-900">Métricas de modelos</h2>
+          <h2 className="text-lg font-bold text-[#1b241e]">Métricas de modelos</h2>
           <p className="mt-1 text-sm text-stone-500">
             {final?.nombre ? `Modelo final: ${final.nombre}` : "Datos oficiales del backend"}
           </p>
@@ -239,7 +239,7 @@ export default function MetricasModelos() {
                       <th scope="row" className="px-4 py-3 font-medium text-stone-800">
                         {m.nombre || "Modelo sin nombre"}
                         {m.es_activo && (
-                          <span className="ml-2 rounded-full bg-orange-100 px-2 py-1 text-xs text-orange-800">
+                          <span className="ml-2 rounded-full bg-[#fff1eb] px-2.5 py-0.5 text-xs font-semibold text-[#c84b17] border border-[#f5c7b2]">
                             En producción
                           </span>
                         )}
