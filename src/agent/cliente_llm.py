@@ -9,6 +9,7 @@ usando el SDK oficial `google-genai` para la ejecución real con Gemini y
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, TypeVar
@@ -152,6 +153,37 @@ class ClienteGemini:
         ]
         return [types.Tool(function_declarations=declaraciones)]
 
+    def _generar_con_respaldo(
+        self,
+        cliente: Any,
+        modelo_inicial: str,
+        contents: list[Any],
+        config_genai: Any,
+    ) -> tuple[Any, str]:
+        """Ejecuta generate_content con reintento/respaldo ante picos 503 o 429 del proveedor."""
+        candidatos = [modelo_inicial]
+        for respaldo in (self.config.modelo, self.config.modelo_rapido, "gemini-flash-latest"):
+            if respaldo and respaldo not in candidatos:
+                candidatos.append(respaldo)
+
+        ultimo_error: Exception | None = None
+        for idx, modelo_actual in enumerate(candidatos[:3]):
+            try:
+                resp = cliente.models.generate_content(
+                    model=modelo_actual,
+                    contents=contents,
+                    config=config_genai,
+                )
+                return resp, modelo_actual
+            except Exception as exc:
+                ultimo_error = exc
+                msg = str(exc).upper()
+                es_transitorio = any(cod in msg for cod in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED"))
+                if not es_transitorio or idx >= 2:
+                    raise
+                time.sleep(1.0)
+        raise ultimo_error  # pragma: no cover
+
     def completar(
         self,
         mensajes: str | list[dict[str, Any]],
@@ -171,15 +203,16 @@ class ClienteGemini:
         if tools:
             cfg_kwargs["tools"] = tools
 
-        resp = cliente.models.generate_content(
-            model=modelo_real,
-            contents=self._a_contents(mensajes),
-            config=types.GenerateContentConfig(**cfg_kwargs),
+        resp, modelo_usado = self._generar_con_respaldo(
+            cliente,
+            modelo_real,
+            self._a_contents(mensajes),
+            types.GenerateContentConfig(**cfg_kwargs),
         )
 
         usage = getattr(resp, "usage_metadata", None)
         self.uso.registrar(
-            modelo_real,
+            modelo_usado,
             getattr(usage, "prompt_token_count", 0) or 0,
             getattr(usage, "candidates_token_count", 0) or 0,
         )
@@ -234,15 +267,16 @@ class ClienteGemini:
             response_schema=esquema,
             temperature=0.0,
         )
-        resp = cliente.models.generate_content(
-            model=modelo_real,
-            contents=self._a_contents(mensajes),
-            config=cfg,
+        resp, modelo_usado = self._generar_con_respaldo(
+            cliente,
+            modelo_real,
+            self._a_contents(mensajes),
+            cfg,
         )
 
         usage = getattr(resp, "usage_metadata", None)
         self.uso.registrar(
-            modelo_real,
+            modelo_usado,
             getattr(usage, "prompt_token_count", 0) or 0,
             getattr(usage, "candidates_token_count", 0) or 0,
         )
