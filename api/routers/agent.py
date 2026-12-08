@@ -27,8 +27,10 @@ router = APIRouter(prefix="/agent", tags=["Agente de IA (Copiloto Operativo)"])
 
 
 def _a_dto(resultado: ResultadoAgente) -> AgenteResponse:
+    """Convierte el objeto interno ResultadoAgente en el DTO JSON público de FastAPI."""
     propuesta_dto = None
     if resultado.propuesta_pendiente is not None:
+        # Traduce la dataclass PropuestaPendiente al esquema Pydantic PropuestaPendienteDTO
         propuesta_dto = PropuestaPendienteDTO(**asdict(resultado.propuesta_pendiente))
     return AgenteResponse(
         estado=resultado.estado,
@@ -58,6 +60,8 @@ def consultar_agente(
     request: AgenteConsultaRequest,
     agente: CopilotoRestaurantes = Depends(obtener_agente_copiloto),
 ) -> AgenteResponse:
+    """Recibe una consulta en lenguaje natural (con historial opcional) y ejecuta el agente."""
+    # Serializa cada mensaje de historial a dict simple antes de pasarlo al orquestador
     historial_dicts = [m.model_dump() for m in request.historial] if request.historial else None
     resultado = agente.consultar(request.mensaje, historial=historial_dicts)
     return _a_dto(resultado)
@@ -78,6 +82,8 @@ async def consultar_agente_con_archivo(
     mensaje: Optional[str] = Form(default=None),
     agente: CopilotoRestaurantes = Depends(obtener_agente_copiloto),
 ) -> AgenteResponse:
+    """Endpoint multipart que procesa un .csv/.xlsx con el ML real y ejecuta el agente solo sobre ese lote."""
+    # 1. Validar extensión permitida antes de leer bytes
     nombre = (file.filename or "").strip()
     nombre_lower = nombre.lower()
     if not (nombre_lower.endswith(".csv") or nombre_lower.endswith(".xlsx") or nombre_lower.endswith(".xls")):
@@ -86,6 +92,7 @@ async def consultar_agente_con_archivo(
             detail="Formato no soportado. Proporciona un archivo .csv o .xlsx.",
         )
 
+    # 2. Leer contenido y rechazar archivos vacíos con HTTP 400
     contenido = await file.read()
     if not contenido or len(contenido.strip()) == 0:
         raise HTTPException(
@@ -93,6 +100,7 @@ async def consultar_agente_con_archivo(
             detail="El archivo proporcionado está vacío.",
         )
 
+    # 3. Delegar al orquestador (procesa con permitir_respaldo=False y acota al nuevo batch_id)
     try:
         resultado = agente.consultar_archivo(contenido, nombre, mensaje_usuario=mensaje)
         return _a_dto(resultado)
@@ -119,6 +127,7 @@ def aprobar_accion_agente(
     request: AgenteAprobacionRequest,
     agente: CopilotoRestaurantes = Depends(obtener_agente_copiloto),
 ) -> AgenteResponse:
+    """Recibe la decisión humana (aprobar, editar o rechazar) y reanuda el checkpoint HITL."""
     try:
         resultado = agente.reanudar(
             checkpoint_id=request.checkpoint_id,
@@ -129,6 +138,7 @@ def aprobar_accion_agente(
         )
         return _a_dto(resultado)
     except KeyError as exc:
+        # Si el checkpoint no existe o ya fue resuelto, devuelve 404
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
@@ -146,6 +156,7 @@ def listar_trazas_agente(
     limite: int = Query(default=10, ge=1, le=50),
     agente: CopilotoRestaurantes = Depends(obtener_agente_copiloto),
 ) -> List[dict[str, Any]]:
+    """Lee y ordena de más reciente a más antigua las trazas JSON guardadas en disco."""
     dir_trazas = agente.config.dir_trazas
     if not dir_trazas.exists():
         return []

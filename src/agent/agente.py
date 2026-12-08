@@ -101,16 +101,21 @@ class CopilotoRestaurantes:
     ) -> None:
         self.servicio = servicio
         self.config = config
+        # Permite inyectar ClienteGuion en pruebas; en producción usa ClienteGemini real
         self.cliente = cliente or ClienteGemini(config)
+        # Registra las 5 herramientas reales conectadas a ServicioPrediccion
         self.registro_completo: RegistroHerramientas = crear_registro_opiniometro(
             servicio, config.ruta_acciones
         )
+        # Patrón 7: enrutador con umbral de confianza mínimo (por defecto 0.60)
         self.enrutador = Enrutador(self.cliente, umbral=config.umbral_router)
+        # Patrón 9: política de aprobación, checkpoints en disco y bitácora de auditoría
         self.politica = PoliticaAprobacion()
         self.checkpoints = PuntoDeControl(config.dir_checkpoints)
         self.auditoria = AuditoriaHITL(config.ruta_auditoria)
 
     def _validar_entrada(self, mensaje: str) -> str | None:
+        """Valida longitud (3..4000) y presencia de letras antes de gastar tokens LLM."""
         limpio = (mensaje or "").strip()
         if not limpio:
             return "La consulta no puede estar vacía. Escribe una reseña o una pregunta sobre lotes/sucursales."
@@ -120,6 +125,7 @@ class CopilotoRestaurantes:
             return (
                 f"La solicitud supera el límite permitido de {self.config.max_caracteres_entrada} caracteres."
             )
+        # Evita enviar solo símbolos o números ("12345 ???") al enrutador
         if not re.search(r"[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]", limpio):
             return "La solicitud debe contener texto alfabético comprensible."
         return None
@@ -130,6 +136,7 @@ class CopilotoRestaurantes:
         estado: EstadoAgente,
         inicio: float,
     ) -> dict[str, Any]:
+        """Calcula latencia total, tokens consumidos y persiste la traza en JSON."""
         traza.estado_final = estado
         traza.tiempo_ms = round((time.perf_counter() - inicio) * 1000, 2)
         traza.uso_tokens = self.cliente.uso.a_dict() if hasattr(self.cliente, "uso") else {}
@@ -334,7 +341,7 @@ class CopilotoRestaurantes:
                 traza=self._cerrar_traza(traza, "NEEDS_INFO", inicio),
             )
 
-        # 4. Seleccionar especialista y subconjunto acotado de herramientas
+        # 4. Seleccionar especialista y subconjunto acotado de herramientas (principio de mínimo privilegio)
         if ruta_efectiva == "auditoria_resena":
             sistema = SISTEMA_ESPECIALISTA_RESENA
             subregistro = self.registro_completo.filtrar(
@@ -342,6 +349,8 @@ class CopilotoRestaurantes:
             )
         else:
             sistema = SISTEMA_ESPECIALISTA_LOTES
+            # Si viene un archivo adjunto recién subido, se bloquea el acceso a lotes viejos:
+            # el especialista solo puede consultar el batch_id recién generado.
             herrs_lotes = (
                 ["consultar_alertas_lote"]
                 if lote_adjunto is not None
@@ -387,6 +396,7 @@ class CopilotoRestaurantes:
         fallo_predictor = False
         herramientas_def = subregistro.definiciones()
 
+        # Tope duro de vueltas (max_vueltas=5) para garantizar terminación en 2-3s/consulta
         for vuelta in range(vuelta_inicial, self.config.max_vueltas + 1):
             try:
                 resp = self.cliente.completar(
@@ -460,6 +470,8 @@ class CopilotoRestaurantes:
                 )
 
                 if nivel is NivelRiesgo.APROBAR:
+                    # Patrón 9 (HITL): se detiene ANTES de ejecutar la acción crítica y guarda
+                    # el estado en disco para reanudarlo solo tras decisión humana explícita.
                     motivo_pausa = (
                         "La acción `registrar_accion_operativa` registra un ticket operativo formal y "
                         "prepara una respuesta al comensal; por política de seguridad requiere aprobación humana."
@@ -584,6 +596,7 @@ class CopilotoRestaurantes:
         args_finales = dict(primera.get("argumentos", {}))
         accion_registrada = None
 
+        # Si el usuario optó por "editar" en la web, solo se sobrescriben campos permitidos
         if decision == "editar" and cambios:
             campos_editables = {
                 "sucursal",

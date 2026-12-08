@@ -36,6 +36,7 @@ class UsoTokens:
     por_modelo: dict[str, int] = field(default_factory=dict)
 
     def registrar(self, modelo: str, entrada: int = 0, salida: int = 0) -> None:
+        """Suma llamadas y tokens reportados por la API de Gemini o por ClienteGuion."""
         self.llamadas += 1
         self.tokens_entrada += int(entrada or 0)
         self.tokens_salida += int(salida or 0)
@@ -81,9 +82,11 @@ class ClienteGemini:
         self._client: Any = None
 
     def _asegurar_cliente(self) -> Any:
+        """Inicializa de forma perezosa el cliente google-genai con timeout HTTP acotado."""
         if self._client is not None:
             return self._client
         if not self.config.api_key:
+            # Falla con un mensaje accionable si el archivo .env no tiene GEMINI_API_KEY
             raise ErrorConfiguracionLLM(
                 "No se encontró GEMINI_API_KEY. Copia .env.example como .env en la raíz del proyecto "
                 "y pega tu clave de Google AI Studio (https://aistudio.google.com/apikey)."
@@ -91,6 +94,7 @@ class ClienteGemini:
         from google import genai
         from google.genai import types
 
+        # Timeout de 22s por petición para evitar bloqueos largos del servidor de Google
         self._client = genai.Client(
             api_key=self.config.api_key,
             http_options=types.HttpOptions(timeout=22_000),
@@ -99,6 +103,7 @@ class ClienteGemini:
 
     @staticmethod
     def _a_contents(mensajes: str | list[dict[str, Any]]) -> list[Any]:
+        """Traduce nuestro historial interno serializable a objetos `types.Content` de Gemini."""
         from google.genai import types
 
         if isinstance(mensajes, str):
@@ -107,6 +112,8 @@ class ClienteGemini:
         contents: list[Any] = []
         for msg in mensajes:
             rol = msg.get("role", "user")
+            # Si viene el turno crudo guardado del modelo (incluye thought_signature de Gemini 3.x),
+            # se restaura intacto para que la API acepte la continuación tras herramientas o HITL.
             if msg.get("raw_content_dict") is not None:
                 contents.append(types.Content.model_validate(msg["raw_content_dict"]))
                 continue
@@ -114,6 +121,7 @@ class ClienteGemini:
             parts: list[Any] = []
             if "text" in msg and msg["text"]:
                 parts.append(types.Part.from_text(text=str(msg["text"])))
+            # Convierte peticiones de herramientas previas a Part.from_function_call
             for ll in msg.get("llamadas", []):
                 parts.append(
                     types.Part.from_function_call(
@@ -121,6 +129,7 @@ class ClienteGemini:
                         args=ll.get("argumentos", {}),
                     )
                 )
+            # Convierte observaciones/resultados de herramientas a Part.from_function_response
             for res in msg.get("tool_results", []):
                 contenido_str = res["content"]
                 try:
@@ -143,6 +152,7 @@ class ClienteGemini:
 
     @staticmethod
     def _a_tools_gemini(herramientas: list[Herramienta] | None) -> list[Any] | None:
+        """Convierte las definiciones JSON de Herramienta al formato Tool de google-genai."""
         if not herramientas:
             return None
         from google.genai import types

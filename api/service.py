@@ -261,11 +261,13 @@ class ServicioPrediccion:
                 else:
                     modelo_usado = "Pipeline Scikit-Learn (Producción)"
         else:
+            # Si el agente exige modelo real (permitir_respaldo=False), lanzamos error explícito
+            # en lugar de ocultar la ausencia del archivo artifacts/model.joblib.
             if not permitir_respaldo:
                 raise ServicioPrediccionNoDisponibleError(
                     "El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible."
                 )
-            # Modelo heurístico calibrado de desarrollo
+            # Modelo heurístico calibrado de desarrollo (solo permitido en endpoints del 1er parcial)
             clase, probabilidad, palabras_clave = self.modelo_heuristico.predict_proba(traza)
             modelo_usado = "Modelo de Referencia Heurístico (Base)"
 
@@ -713,6 +715,7 @@ class ServicioPrediccion:
                     lista_prob_pos.append(p_pos)
                     lista_prob_neg.append(p_neg)
             except Exception as exc:
+                # Si proviene de consultar_archivo() del agente, se prohíbe caer al respaldo silencioso
                 if not permitir_respaldo:
                     raise ServicioPrediccionNoDisponibleError(
                         f"Error al ejecutar inferencia por lote en el modelo real: {exc}"
@@ -725,6 +728,7 @@ class ServicioPrediccion:
                 positivas = 0
                 negativas = 0
         elif not permitir_respaldo:
+            # Falla de forma explícita cuando el agente sube un archivo pero no existe model.joblib
             raise ServicioPrediccionNoDisponibleError(
                 "El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible."
             )

@@ -93,9 +93,11 @@ def crear_registro_opiniometro(
     """Construye el catálogo de herramientas reales conectadas a ServicioPrediccion."""
 
     def clasificar_resena_ml(texto: str) -> dict[str, Any]:
+        """Invoca predecir_real() sobre artifacts/model.joblib (falla explícitamente si no existe)."""
         texto_limpio = (texto or "").strip()
         if len(texto_limpio) < 3:
             raise ValueError("La reseña debe tener al menos 3 caracteres para clasificarse.")
+        # predecir_real() exige el modelo entrenado del 1er parcial y prohíbe el respaldo heurístico
         pred = servicio.predecir_real(texto_limpio)
         return {
             "clase": pred.clase,
@@ -108,6 +110,7 @@ def crear_registro_opiniometro(
         }
 
     def listar_lotes_recientes(limite: int = 5) -> dict[str, Any]:
+        """Devuelve los últimos lotes CSV/Excel guardados en artifacts/batches/ (máximo 20)."""
         limite_acotado = max(1, min(int(limite), 20))
         lista = servicio.listar_lotes(limite=limite_acotado)
         return {
@@ -116,6 +119,7 @@ def crear_registro_opiniometro(
         }
 
     def consultar_alertas_lote(batch_id: str) -> dict[str, Any]:
+        """Obtiene resumen estadístico y diagnóstico de alertas por sucursal para un batch_id."""
         bid = (batch_id or "").strip()
         if not bid:
             raise ValueError("Debe proporcionar un 'batch_id' válido.")
@@ -131,6 +135,7 @@ def crear_registro_opiniometro(
         }
 
     def consultar_metricas_modelo() -> dict[str, Any]:
+        """Lee las métricas oficiales del modelo evaluado (accuracy, F1 macro, matriz de confusión)."""
         metricas = servicio.obtener_metricas()
         return metricas.model_dump()
 
@@ -141,12 +146,14 @@ def crear_registro_opiniometro(
         resumen_diagnostico: str,
         borrador_respuesta_cliente: str,
     ) -> dict[str, Any]:
+        """Persiste en disco una incidencia/respuesta formal (protegida por pausa HITL)."""
         sucursal_str = (sucursal or "General").strip()
         if not resumen_diagnostico or not resumen_diagnostico.strip():
             raise ValueError("El campo 'resumen_diagnostico' no puede estar vacío.")
         if not borrador_respuesta_cliente or not borrador_respuesta_cliente.strip():
             raise ValueError("El campo 'borrador_respuesta_cliente' no puede estar vacío.")
 
+        # Genera un identificador legible único (ej. ACT-8DA33170) y lo anexa al JSONL de acciones
         accion_id = f"ACT-{str(uuid.uuid4())[:8].upper()}"
         registro = {
             "accion_id": accion_id,

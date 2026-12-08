@@ -7,6 +7,7 @@ import {
 } from "../services/api.js";
 import GaugeSentimiento from "./GaugeSentimiento.jsx";
 
+// 5 escenarios demo listos para demostrar la rúbrica en un clic
 const ESCENARIOS_DEMO = [
   {
     etiqueta: "1. Queja (Modelo ML + HITL)",
@@ -37,6 +38,7 @@ const ESCENARIOS_DEMO = [
   },
 ];
 
+// Mapeo visual de los 5 estados posibles que devuelve AgenteResponse
 const ESTILOS_ESTADO = {
   COMPLETED: { badge: "bg-emerald-100 text-emerald-900 border-emerald-200", texto: "Completado" },
   WAITING_APPROVAL: { badge: "bg-amber-100 text-amber-900 border-amber-300", texto: "Esperando aprobación humana" },
@@ -45,7 +47,14 @@ const ESTILOS_ESTADO = {
   ERROR: { badge: "bg-rose-100 text-rose-900 border-rose-200", texto: "Error / Servicio no disponible" },
 };
 
+/**
+ * Interfaz de 3 columnas para el Copiloto Operativo de IA:
+ * - Columna 1: entrada de texto/archivo, escenarios demo, diagnóstico del router y gauge ML real.
+ * - Columna 2: panel interactivo de supervisión humana (Human-in-the-loop).
+ * - Columna 3: registro auditable paso a paso (herramientas, eventos y consumo de tokens).
+ */
 export default function AgenteRestaurantes({ borradorInicial = null }) {
+  // Estado principal de la consulta, archivo adjunto y respuesta recibida del backend
   const [mensaje, setMensaje] = useState("");
   const [archivoAdjunto, setArchivoAdjunto] = useState(null);
   const [cargando, setCargando] = useState(false);
@@ -56,12 +65,13 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
   const [trazaCopiada, setTrazaCopiada] = useState(false);
   const archivoInputRef = useRef(null);
 
-  // Campos editables para Human-in-the-loop
+  // Campos editables para Human-in-the-loop (cuando el agente pausa en WAITING_APPROVAL)
   const [respuestaEditada, setRespuestaEditada] = useState("");
   const [prioridadEditada, setPrioridadEditada] = useState("alta");
   const [motivoRechazo, setMotivoRechazo] = useState("");
   const [procesandoHitl, setProcesandoHitl] = useState(false);
 
+  // Si el usuario viene desde "Analizador en Vivo" o "Importar Excel", precarga el texto sugerido
   useEffect(() => {
     if (borradorInicial?.texto) {
       setMensaje(borradorInicial.texto);
@@ -70,6 +80,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
     }
   }, [borradorInicial]);
 
+  // Rellena los campos editables HITL con la propuesta generada por el agente
   const sincronizarCamposPropuesta = (data) => {
     if (data?.propuesta_pendiente?.argumentos) {
       setRespuestaEditada(data.propuesta_pendiente.argumentos.borrador_respuesta_cliente || "");
@@ -83,6 +94,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
     if (archivoInputRef.current) archivoInputRef.current.value = "";
   };
 
+  // Valida en cliente que el archivo adjunto tenga extensión tabular soportada (.csv/.xlsx/.xls)
   const handleSeleccionarArchivo = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -96,6 +108,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
     setArchivoAdjunto(file);
   };
 
+  // Envía la consulta al endpoint multipart (/consultar-archivo) si hay archivo, o al endpoint JSON (/consultar)
   const handleConsultar = async (e) => {
     e?.preventDefault();
     if ((!mensaje.trim() && !archivoAdjunto) || cargando) return;
@@ -141,6 +154,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
     }
   };
 
+  // Envía la decisión humana (aprobar, editar o rechazar) para reanudar el checkpoint pausado
   const handleDecisionHitl = async (decision) => {
     if (!resultado?.propuesta_pendiente?.checkpoint_id || procesandoHitl) return;
     setProcesandoHitl(true);
@@ -168,6 +182,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
 
   const estiloEstado = resultado ? ESTILOS_ESTADO[resultado.estado] || ESTILOS_ESTADO.COMPLETED : null;
 
+  // Prepara probabilidades positiva y negativa para alimentar el medidor visual (GaugeSentimiento)
   const ml = resultado?.clasificacion_ml;
   const mlEsPos = ml?.clase === "positivo";
   const mlProbDom = ml ? Number(ml.probabilidad || 0.5) : 0.5;

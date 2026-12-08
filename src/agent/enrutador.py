@@ -10,6 +10,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+# Nombres literales permitidos como destino del enrutador (evita rutas inventadas por el LLM)
 NombreRuta = Literal[
     "auditoria_resena",
     "consulta_lotes",
@@ -17,6 +18,7 @@ NombreRuta = Literal[
     "fuera_de_alcance",
 ]
 
+# Catálogo descriptivo que se inyecta en el prompt del sistema del enrutador
 DESCRIPCIONES_RUTAS: dict[str, str] = {
     "auditoria_resena": (
         "El usuario incluye el texto concreto de una reseña u opinión de restaurante para analizar su "
@@ -55,7 +57,7 @@ Reglas estrictas:
 class Ruta(BaseModel):
     """Decisión estructurada del enrutador."""
 
-    especialista: NombreRuta
+    especialista: NombreRuta  # Flujo elegido entre las 4 opciones válidas
     confianza: float = Field(ge=0.0, le=1.0, description="Seguridad entre 0 y 1.")
     motivo: str = Field(description="Justificación breve de la ruta elegida.")
     dato_faltante: Optional[str] = Field(
@@ -69,11 +71,13 @@ class Enrutador:
 
     def __init__(self, cliente: Any, umbral: float = 0.60) -> None:
         self.cliente = cliente
-        self.umbral = umbral
+        self.umbral = umbral  # Umbral mínimo determinista para aceptar una ruta sin pedir aclaración
+        # Construye la lista legible de rutas y la inserta en la plantilla del sistema
         catalogo = "\n".join(f"- {nombre}: {desc}" for nombre, desc in DESCRIPCIONES_RUTAS.items())
         self.sistema = SISTEMA_ENRUTADOR.format(catalogo=catalogo)
 
     def clasificar(self, mensaje: str) -> Ruta:
+        """Invoca al modelo rápido pidiendo una salida JSON validada contra el esquema Ruta."""
         return self.cliente.estructurado(
             Ruta,
             f"Solicitud del usuario:\n{mensaje}",
@@ -82,4 +86,5 @@ class Enrutador:
         )
 
     def es_confiable(self, ruta: Ruta) -> bool:
+        """Regla determinista en código: exige alcanzar el umbral mínimo de confianza."""
         return ruta.confianza >= self.umbral

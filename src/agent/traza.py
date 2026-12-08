@@ -59,6 +59,7 @@ class TrazaEjecucion:
     """Bitácora completa de una consulta al agente."""
 
     def __init__(self, mensaje_usuario: str, trace_id: str | None = None) -> None:
+        # Identificador corto de 8 caracteres para ubicar fácilmente la traza en disco y UI
         self.trace_id = trace_id or str(uuid.uuid4())[:8]
         self.fecha_inicio = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         self.mensaje_usuario = mensaje_usuario
@@ -73,6 +74,7 @@ class TrazaEjecucion:
         self.uso_tokens: dict[str, Any] = {}
 
     def agregar(self, tipo: str, titulo: str, **detalle: Any) -> None:
+        """Agrega un evento numerado secuencialmente; si es de tipo error lo anota en errores."""
         paso = len(self.eventos) + 1
         self.eventos.append(EventoTraza(paso=paso, tipo=tipo, titulo=titulo, detalle=detalle))
         if tipo == "error":
@@ -87,6 +89,7 @@ class TrazaEjecucion:
         es_error: bool,
         nivel_riesgo: str,
     ) -> None:
+        """Guarda un resumen truncado a 500 caracteres de la ejecución de cada herramienta."""
         recorte = resultado if len(resultado) <= 500 else resultado[:500] + "…"
         self.herramientas_ejecutadas.append(
             RegistroHerramientaEjecutada(
@@ -101,6 +104,7 @@ class TrazaEjecucion:
             self.errores.append(f"{nombre}: {recorte}")
 
     def a_dict(self) -> dict[str, Any]:
+        """Convierte toda la traza a diccionario serializable para el frontend y el JSON en disco."""
         return {
             "trace_id": self.trace_id,
             "fecha_inicio": self.fecha_inicio,
@@ -117,6 +121,7 @@ class TrazaEjecucion:
         }
 
     def guardar(self, dir_trazas: Path) -> Path:
+        """Escribe la traza completa en artifacts/agent_traces/<trace_id>.json."""
         dir_trazas.mkdir(parents=True, exist_ok=True)
         ruta = dir_trazas / f"{self.trace_id}.json"
         with open(ruta, "w", encoding="utf-8") as f:
@@ -125,6 +130,7 @@ class TrazaEjecucion:
 
     @classmethod
     def desde_dict(cls, data: dict[str, Any]) -> TrazaEjecucion:
+        """Reconstruye una instancia TrazaEjecucion al reanudar un checkpoint HITL."""
         traza = cls(data.get("mensaje_usuario", ""), trace_id=data.get("trace_id"))
         traza.fecha_inicio = data.get("fecha_inicio", traza.fecha_inicio)
         traza.ruta_seleccionada = data.get("ruta_seleccionada")
