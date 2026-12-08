@@ -658,6 +658,7 @@ class ServicioPrediccion:
         contenido_bytes: bytes,
         nombre_archivo: str,
         batch_id: Optional[str] = None,
+        permitir_respaldo: bool = True,
     ) -> Tuple[LoteEstadoResponse, bytes, AlertasLoteResponse]:
         """Procesa un archivo .csv o .xlsx, genera el Excel con resultados y el informe de alertas."""
         if not batch_id:
@@ -711,7 +712,11 @@ class ServicioPrediccion:
                     lista_certeza.append(certeza)
                     lista_prob_pos.append(p_pos)
                     lista_prob_neg.append(p_neg)
-            except Exception:
+            except Exception as exc:
+                if not permitir_respaldo:
+                    raise ServicioPrediccionNoDisponibleError(
+                        f"Error al ejecutar inferencia por lote en el modelo real: {exc}"
+                    ) from exc
                 df_preds = None
                 lista_sentimiento.clear()
                 lista_certeza.clear()
@@ -719,6 +724,10 @@ class ServicioPrediccion:
                 lista_prob_neg.clear()
                 positivas = 0
                 negativas = 0
+        elif not permitir_respaldo:
+            raise ServicioPrediccionNoDisponibleError(
+                "El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible."
+            )
 
         if df_preds is None:
             # Modelo heurístico de respaldo (contingencia sin modelo entrenado)

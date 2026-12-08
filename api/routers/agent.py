@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
-from typing import Any, List
+from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 
 from api.dependencies import obtener_agente_copiloto
 from api.schemas import (
@@ -39,6 +39,7 @@ def _a_dto(resultado: ResultadoAgente) -> AgenteResponse:
         clasificacion_ml=resultado.clasificacion_ml,
         propuesta_pendiente=propuesta_dto,
         accion_registrada=resultado.accion_registrada,
+        lote_adjunto=resultado.lote_adjunto,
         traza=resultado.traza,
     )
 
@@ -60,6 +61,51 @@ def consultar_agente(
     historial_dicts = [m.model_dump() for m in request.historial] if request.historial else None
     resultado = agente.consultar(request.mensaje, historial=historial_dicts)
     return _a_dto(resultado)
+
+
+@router.post(
+    "/consultar-archivo",
+    response_model=AgenteResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Subir un archivo CSV o Excel directamente al Copiloto IA para analizar solo ese lote",
+    description=(
+        "Procesa el archivo recién subido usando el modelo ML real del primer parcial (sin heurístico) "
+        "y ejecuta el agente acotado exclusivamente al batch_id recién generado."
+    ),
+)
+async def consultar_agente_con_archivo(
+    file: UploadFile = File(..., description="Archivo .csv o .xlsx con reseñas."),
+    mensaje: Optional[str] = Form(default=None),
+    agente: CopilotoRestaurantes = Depends(obtener_agente_copiloto),
+) -> AgenteResponse:
+    nombre = (file.filename or "").strip()
+    nombre_lower = nombre.lower()
+    if not (nombre_lower.endswith(".csv") or nombre_lower.endswith(".xlsx") or nombre_lower.endswith(".xls")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Formato no soportado. Proporciona un archivo .csv o .xlsx.",
+        )
+
+    contenido = await file.read()
+    if not contenido or len(contenido.strip()) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El archivo proporcionado está vacío.",
+        )
+
+    try:
+        resultado = agente.consultar_archivo(contenido, nombre, mensaje_usuario=mensaje)
+        return _a_dto(resultado)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"No se pudo procesar el archivo: {exc}",
+        )
 
 
 @router.post(

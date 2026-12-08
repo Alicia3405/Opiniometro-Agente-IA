@@ -14,6 +14,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional, TYPE_CHECKING
 
+from api.service import ServicioPrediccionNoDisponibleError
 from src.agent.cliente_llm import (
     ClienteGemini,
     ErrorConfiguracionLLM,
@@ -85,6 +86,7 @@ class ResultadoAgente:
     clasificacion_ml: dict[str, Any] | None = None
     propuesta_pendiente: PropuestaPendiente | None = None
     accion_registrada: dict[str, Any] | None = None
+    lote_adjunto: dict[str, Any] | None = None
     traza: dict[str, Any] = field(default_factory=dict)
 
 
@@ -154,16 +156,110 @@ class CopilotoRestaurantes:
                 traza=self._cerrar_traza(traza, "NEEDS_INFO", inicio),
             )
         traza.agregar("validacion", "Entrada validada correctamente", longitud=len(mensaje.strip()))
+        return self._procesar_con_router(
+            mensaje=mensaje.strip(),
+            historial=historial,
+            traza=traza,
+            inicio=inicio,
+            lote_adjunto=None,
+        )
 
+    def consultar_archivo(
+        self,
+        contenido_bytes: bytes,
+        nombre_archivo: str,
+        mensaje_usuario: str | None = None,
+    ) -> ResultadoAgente:
+        """Procesa un archivo CSV/Excel recién subido con el modelo ML real y analiza solo ese lote."""
+        inicio = time.perf_counter()
+        pregunta = (mensaje_usuario or "").strip() or (
+            "Analiza únicamente este archivo recién subido y resume sus alertas operativas por sucursal."
+        )
+        traza = TrazaEjecucion(f"[Archivo: {nombre_archivo}] {pregunta}")
+
+        error_validacion = self._validar_entrada(pregunta)
+        if error_validacion:
+            traza.agregar("validacion", "Entrada rechazada por límites", motivo=error_validacion)
+            traza.agregar("error", error_validacion)
+            return ResultadoAgente(
+                estado="NEEDS_INFO",
+                respuesta=error_validacion,
+                traza=self._cerrar_traza(traza, "NEEDS_INFO", inicio),
+            )
+        traza.agregar(
+            "validacion",
+            "Archivo y consulta validados",
+            nombre_archivo=nombre_archivo,
+            longitud_consulta=len(pregunta),
+        )
+
+        # 1. Procesar el archivo con el servicio ML real del 1er parcial (sin respaldo heurístico)
+        try:
+            lote_resp, _, alertas_resp = self.servicio.procesar_archivo_tabular(
+                contenido_bytes,
+                nombre_archivo,
+                permitir_respaldo=False,
+            )
+        except ServicioPrediccionNoDisponibleError as exc:
+            msg_error = (
+                f"No se pudo procesar el archivo '{nombre_archivo}' porque el modelo real de "
+                f"predicción no está disponible: {exc}"
+            )
+            traza.agregar("error", "Fallo del servicio de predicción al procesar archivo", error=str(exc))
+            return ResultadoAgente(
+                estado="ERROR",
+                respuesta=msg_error,
+                traza=self._cerrar_traza(traza, "ERROR", inicio),
+            )
+
+        lote_info = {
+            "batch_id": lote_resp.batch_id,
+            "nombre_archivo": lote_resp.nombre_archivo,
+            "total_filas": lote_resp.total_filas,
+            "resumen": lote_resp.resumen.model_dump() if lote_resp.resumen else None,
+            "sucursales_en_alerta": alertas_resp.sucursales_en_alerta if alertas_resp else 0,
+            "archivo_descargable": lote_resp.archivo_descargable,
+        }
+        traza.agregar(
+            "archivo_lote",
+            f"Archivo procesado con ML real (batch_id={lote_resp.batch_id}, {lote_resp.total_filas} filas)",
+            batch_id=lote_resp.batch_id,
+            nombre_archivo=lote_resp.nombre_archivo,
+            total_filas=lote_resp.total_filas,
+        )
+
+        mensaje_acotado = (
+            f"El usuario acaba de subir el archivo '{lote_resp.nombre_archivo}', procesado como "
+            f"batch_id='{lote_resp.batch_id}' ({lote_resp.total_filas} filas). "
+            f"Usa la herramienta `consultar_alertas_lote` EXCLUSIVAMENTE con batch_id='{lote_resp.batch_id}' "
+            f"(no consultes lotes anteriores ni de otros archivos) y responde a su solicitud: {pregunta}"
+        )
+        return self._procesar_con_router(
+            mensaje=mensaje_acotado,
+            historial=None,
+            traza=traza,
+            inicio=inicio,
+            lote_adjunto=lote_info,
+        )
+
+    def _procesar_con_router(
+        self,
+        *,
+        mensaje: str,
+        historial: list[dict[str, str]] | None,
+        traza: TrazaEjecucion,
+        inicio: float,
+        lote_adjunto: dict[str, Any] | None,
+    ) -> ResultadoAgente:
         # Construir contexto breve si el usuario está respondiendo a una aclaración previa
-        texto_para_enrutar = mensaje.strip()
+        texto_para_enrutar = mensaje
         if historial:
             ultimos = historial[-4:]
             resumen_previo = "\n".join(
                 f"{item.get('rol', 'user')}: {item.get('texto', '')}" for item in ultimos if item.get("texto")
             )
             if resumen_previo:
-                texto_para_enrutar = f"Contexto previo:\n{resumen_previo}\n\nMensaje actual:\n{mensaje.strip()}"
+                texto_para_enrutar = f"Contexto previo:\n{resumen_previo}\n\nMensaje actual:\n{mensaje}"
 
         # 2. Patrón 7: Router
         try:
@@ -173,6 +269,7 @@ class CopilotoRestaurantes:
             return ResultadoAgente(
                 estado="ERROR",
                 respuesta=str(exc),
+                lote_adjunto=lote_adjunto,
                 traza=self._cerrar_traza(traza, "ERROR", inicio),
             )
         except Exception as exc:
@@ -180,6 +277,7 @@ class CopilotoRestaurantes:
             return ResultadoAgente(
                 estado="ERROR",
                 respuesta=f"No se pudo enrutar la solicitud por un error del modelo de lenguaje: {exc}",
+                lote_adjunto=lote_adjunto,
                 traza=self._cerrar_traza(traza, "ERROR", inicio),
             )
 
@@ -215,6 +313,7 @@ class CopilotoRestaurantes:
                 ruta=ruta_efectiva,
                 confianza_router=traza.confianza_router,
                 motivo_router=ruta.motivo,
+                lote_adjunto=lote_adjunto,
                 traza=self._cerrar_traza(traza, "OUT_OF_SCOPE", inicio),
             )
 
@@ -231,6 +330,7 @@ class CopilotoRestaurantes:
                 ruta=ruta_efectiva,
                 confianza_router=traza.confianza_router,
                 motivo_router=ruta.motivo,
+                lote_adjunto=lote_adjunto,
                 traza=self._cerrar_traza(traza, "NEEDS_INFO", inicio),
             )
 
@@ -242,9 +342,12 @@ class CopilotoRestaurantes:
             )
         else:
             sistema = SISTEMA_ESPECIALISTA_LOTES
-            subregistro = self.registro_completo.filtrar(
-                ["listar_lotes_recientes", "consultar_alertas_lote", "consultar_metricas_modelo"]
+            herrs_lotes = (
+                ["consultar_alertas_lote"]
+                if lote_adjunto is not None
+                else ["listar_lotes_recientes", "consultar_alertas_lote", "consultar_metricas_modelo"]
             )
+            subregistro = self.registro_completo.filtrar(herrs_lotes)
 
         mensajes: list[dict[str, Any]] = []
         if historial:
@@ -253,7 +356,7 @@ class CopilotoRestaurantes:
                 if texto_h:
                     rol_h = "model" if item.get("rol") == "assistant" else "user"
                     mensajes.append({"role": rol_h, "text": texto_h})
-        mensajes.append({"role": "user", "content": mensaje.strip()})
+        mensajes.append({"role": "user", "content": mensaje})
         return self._ejecutar_bucle(
             mensajes=mensajes,
             sistema=sistema,
@@ -263,6 +366,7 @@ class CopilotoRestaurantes:
             inicio=inicio,
             clasificacion_ml=None,
             accion_registrada=None,
+            lote_adjunto=lote_adjunto,
         )
 
     def _ejecutar_bucle(
@@ -276,6 +380,7 @@ class CopilotoRestaurantes:
         inicio: float,
         clasificacion_ml: dict[str, Any] | None,
         accion_registrada: dict[str, Any] | None,
+        lote_adjunto: dict[str, Any] | None = None,
         vuelta_inicial: int = 1,
     ) -> ResultadoAgente:
         """Bucle acotado de Tool Use + control HITL."""
@@ -299,6 +404,7 @@ class CopilotoRestaurantes:
                     confianza_router=traza.confianza_router,
                     motivo_router=traza.motivo_router,
                     clasificacion_ml=clasificacion_ml,
+                    lote_adjunto=lote_adjunto,
                     traza=self._cerrar_traza(traza, "ERROR", inicio),
                 )
             except Exception as exc:
@@ -310,6 +416,7 @@ class CopilotoRestaurantes:
                     confianza_router=traza.confianza_router,
                     motivo_router=traza.motivo_router,
                     clasificacion_ml=clasificacion_ml,
+                    lote_adjunto=lote_adjunto,
                     traza=self._cerrar_traza(traza, "ERROR", inicio),
                 )
 
@@ -336,6 +443,7 @@ class CopilotoRestaurantes:
                     motivo_router=traza.motivo_router,
                     clasificacion_ml=clasificacion_ml,
                     accion_registrada=accion_registrada,
+                    lote_adjunto=lote_adjunto,
                     traza=self._cerrar_traza(traza, estado_final, inicio),
                 )
 

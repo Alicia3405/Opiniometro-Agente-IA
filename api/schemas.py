@@ -354,6 +354,7 @@ class AgenteResponse(BaseModel):
     clasificacion_ml: Optional[Dict[str, Any]] = None
     propuesta_pendiente: Optional[PropuestaPendienteDTO] = None
     accion_registrada: Optional[Dict[str, Any]] = None
+    lote_adjunto: Optional[Dict[str, Any]] = None
     traza: Dict[str, Any] = Field(default_factory=dict)
 
 
