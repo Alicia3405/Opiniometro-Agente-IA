@@ -4,7 +4,7 @@ Define los contratos de entrada y salida, asegurando validación estricta
 según el caso de uso CU4 (Validar texto ingresado) y el Diagrama de Clases.
 """
 
-from typing import List, Optional, Literal
+from typing import List, Optional, Literal, Dict, Any
 from pydantic import BaseModel, Field, field_validator
 import re
 
@@ -280,6 +280,71 @@ class ListaLotesResponse(BaseModel):
 
     total: int
     lotes: List[LoteResumenListaItemDTO]
+
+
+# ============================================================================
+# DTOs para el Agente de IA (Copiloto Operativo)
+# ============================================================================
+
+class AgenteConsultaRequest(BaseModel):
+    """Solicitud principal al agente desde la interfaz web o API."""
+
+    mensaje: str = Field(
+        ...,
+        min_length=1,
+        max_length=4000,
+        description="Consulta o reseña gastronómica enviada al agente.",
+        json_schema_extra={
+            "example": "Analiza esta reseña: La pasta estaba deliciosa, pero tardaron 50 minutos y el mesero fue grosero."
+        },
+    )
+
+
+class AgenteAprobacionRequest(BaseModel):
+    """Decisión humana para reanudar una acción pausada por Human in the loop."""
+
+    checkpoint_id: str = Field(..., min_length=4, description="Identificador del punto de control pausado.")
+    decision: Literal["aprobar", "editar", "rechazar"] = Field(
+        ..., description="Acción tomada por la persona revisora."
+    )
+    cambios: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Campos editados (ej. borrador_respuesta_cliente, prioridad, sucursal) cuando decision='editar'.",
+    )
+    motivo: Optional[str] = Field(
+        default=None,
+        description="Observación o motivo del revisor (útil al rechazar).",
+    )
+    revisor: str = Field(
+        default="Gerente de turno",
+        min_length=2,
+        max_length=80,
+        description="Nombre o rol de quien aprueba/rechaza.",
+    )
+
+
+class PropuestaPendienteDTO(BaseModel):
+    """Acción propuesta por el agente en espera de decisión humana."""
+
+    checkpoint_id: str
+    herramienta: str
+    argumentos: Dict[str, Any]
+    motivo_pausa: str
+
+
+class AgenteResponse(BaseModel):
+    """Respuesta completa del agente, incluyendo clasificación ML real y traza auditable."""
+
+    estado: Literal["COMPLETED", "NEEDS_INFO", "WAITING_APPROVAL", "OUT_OF_SCOPE", "ERROR"]
+    respuesta: str
+    ruta: Optional[str] = None
+    confianza_router: Optional[float] = None
+    motivo_router: Optional[str] = None
+    clasificacion_ml: Optional[Dict[str, Any]] = None
+    propuesta_pendiente: Optional[PropuestaPendienteDTO] = None
+    accion_registrada: Optional[Dict[str, Any]] = None
+    traza: Dict[str, Any] = Field(default_factory=dict)
+
 
 
 
