@@ -209,7 +209,9 @@ class ClienteGemini:
                 if not es_transitorio or idx >= 2:
                     raise
                 time.sleep(0.5)
-        raise ultimo_error  # pragma: no cover
+        if ultimo_error is not None:  # pragma: no cover
+            raise ultimo_error
+        raise RuntimeError("No se pudo obtener respuesta de ningún modelo Gemini.")  # pragma: no cover
 
     def completar(
         self,
