@@ -154,6 +154,27 @@ export async function consultarAgente(mensaje, historial = null) {
 }
 
 /**
+ * Sube un archivo CSV/Excel directamente al Copiloto IA para procesar y analizar solo ese lote.
+ */
+export async function consultarAgenteConArchivo(archivo, mensaje = "") {
+  try {
+    const formData = new FormData();
+    formData.append("file", archivo);
+    if (mensaje && mensaje.trim()) {
+      formData.append("mensaje", mensaje.trim());
+    }
+    const { data } = await api.post("/api/v1/agent/consultar-archivo", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return data;
+  } catch (error) {
+    throw new Error(extraerMensajeError(error));
+  }
+}
+
+/**
  * Envía la decisión humana (aprobar / editar / rechazar) para reanudar una acción pausada.
  */
 export async function aprobarAccionAgente({ checkpointId, decision, cambios = null, motivo = null, revisor = "Gerente de turno" }) {

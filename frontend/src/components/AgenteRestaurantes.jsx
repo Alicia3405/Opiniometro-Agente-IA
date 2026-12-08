@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
-import { consultarAgente, aprobarAccionAgente } from "../services/api.js";
+import { useEffect, useRef, useState } from "react";
+import {
+  consultarAgente,
+  consultarAgenteConArchivo,
+  aprobarAccionAgente,
+  descargarExcelLote,
+} from "../services/api.js";
 import GaugeSentimiento from "./GaugeSentimiento.jsx";
 
 const ESCENARIOS_DEMO = [
@@ -42,12 +47,14 @@ const ESTILOS_ESTADO = {
 
 export default function AgenteRestaurantes({ borradorInicial = null }) {
   const [mensaje, setMensaje] = useState("");
+  const [archivoAdjunto, setArchivoAdjunto] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [errorRed, setErrorRed] = useState(null);
   const [resultado, setResultado] = useState(null);
   const [historial, setHistorial] = useState([]);
   const [mostrarTraza, setMostrarTraza] = useState(true);
   const [trazaCopiada, setTrazaCopiada] = useState(false);
+  const archivoInputRef = useRef(null);
 
   // Campos editables para Human-in-the-loop
   const [respuestaEditada, setRespuestaEditada] = useState("");
@@ -71,22 +78,47 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
     }
   };
 
+  const limpiarArchivo = () => {
+    setArchivoAdjunto(null);
+    if (archivoInputRef.current) archivoInputRef.current.value = "";
+  };
+
+  const handleSeleccionarArchivo = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const nombre = file.name.toLowerCase();
+    if (!nombre.endsWith(".csv") && !nombre.endsWith(".xlsx") && !nombre.endsWith(".xls")) {
+      setErrorRed("Formato no soportado. Adjunta un archivo .csv o .xlsx.");
+      limpiarArchivo();
+      return;
+    }
+    setErrorRed(null);
+    setArchivoAdjunto(file);
+  };
+
   const handleConsultar = async (e) => {
     e?.preventDefault();
-    if (!mensaje.trim() || cargando) return;
+    if ((!mensaje.trim() && !archivoAdjunto) || cargando) return;
     const textoUsuario = mensaje.trim();
     setCargando(true);
     setErrorRed(null);
     setTrazaCopiada(false);
     try {
-      const data = await consultarAgente(textoUsuario, historial);
+      const data = archivoAdjunto
+        ? await consultarAgenteConArchivo(archivoAdjunto, textoUsuario)
+        : await consultarAgente(textoUsuario, historial);
       setResultado(data);
       sincronizarCamposPropuesta(data);
-      setHistorial((prev) => [
-        ...prev,
-        { rol: "user", texto: textoUsuario },
-        { rol: "assistant", texto: data.respuesta },
-      ]);
+      if (archivoAdjunto) {
+        limpiarArchivo();
+        setHistorial([]);
+      } else {
+        setHistorial((prev) => [
+          ...prev,
+          { rol: "user", texto: textoUsuario },
+          { rol: "assistant", texto: data.respuesta },
+        ]);
+      }
       if (data.estado === "NEEDS_INFO") {
         setMensaje("");
       }
@@ -171,8 +203,10 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                   type="button"
                   onClick={() => {
                     setMensaje(ej.mensaje);
+                    setResultado(null);
                     setHistorial([]);
                     setErrorRed(null);
+                    limpiarArchivo();
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#e5dfd2] bg-[#faf8f3] px-2.5 py-1 text-[11px] font-medium text-stone-700 transition hover:bg-stone-100"
                 >
@@ -188,23 +222,69 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
               rows={4}
               value={mensaje}
               onChange={(e) => setMensaje(e.target.value)}
-              placeholder="Escribe una reseña para auditar, consulta alertas de un lote o prueba los límites..."
+              placeholder={
+                archivoAdjunto
+                  ? "Opcional: indica qué quieres analizar de este archivo (ej. sucursales críticas)..."
+                  : "Escribe una reseña para auditar, consulta alertas o adjunta un CSV/Excel..."
+              }
               className="w-full resize-y rounded-xl border border-[#dcd5c7] bg-[#fdfcf9] p-3 text-xs leading-relaxed text-[#1b241e] placeholder-stone-400 focus:border-[#c84b17] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#c84b17]"
               disabled={cargando}
             />
+
+            {/* Adjunto opcional de archivo CSV/Excel para analizar solo ese archivo */}
+            <input
+              ref={archivoInputRef}
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              onChange={handleSeleccionarArchivo}
+              className="hidden"
+              disabled={cargando}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#dcd5c7] bg-[#faf8f3] px-3 py-2 text-xs">
+              {archivoAdjunto ? (
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 uppercase">
+                    {archivoAdjunto.name.split(".").pop()}
+                  </span>
+                  <span className="truncate font-semibold text-[#1b241e]">{archivoAdjunto.name}</span>
+                  <button
+                    type="button"
+                    onClick={limpiarArchivo}
+                    disabled={cargando}
+                    className="rounded px-1.5 text-stone-500 hover:bg-stone-200 hover:text-stone-800"
+                    title="Quitar archivo"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <span className="text-[11px] text-stone-500">
+                  ¿Analizar un lote propio? Adjunta un archivo nuevo aquí:
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => archivoInputRef.current?.click()}
+                disabled={cargando}
+                className="shrink-0 rounded-lg border border-[#dcd5c7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14281d] hover:bg-stone-100 disabled:opacity-50"
+              >
+                {archivoAdjunto ? "Cambiar archivo" : "Adjuntar CSV / Excel"}
+              </button>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="submit"
-                  disabled={cargando || !mensaje.trim()}
+                  disabled={cargando || (!mensaje.trim() && !archivoAdjunto)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#c84b17] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#a63a0e] disabled:opacity-40"
                 >
                   <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
-                  {cargando ? "Ejecutando..." : "Enviar al Agente"}
+                  {cargando ? "Ejecutando..." : archivoAdjunto ? "Analizar Archivo con Agente" : "Enviar al Agente"}
                 </button>
-                {(mensaje || resultado) && (
+                {(mensaje || resultado || archivoAdjunto) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -212,6 +292,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                       setResultado(null);
                       setHistorial([]);
                       setErrorRed(null);
+                      limpiarArchivo();
                     }}
                     className="rounded-xl border border-[#dcd5c7] bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
                   >
@@ -273,6 +354,36 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
               <div className="whitespace-pre-line text-xs leading-relaxed text-[#1b241e]">
                 {resultado.respuesta}
               </div>
+
+              {/* Resumen del archivo recién subido y analizado exclusivamente por el agente */}
+              {resultado.lote_adjunto && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold">Archivo analizado: {resultado.lote_adjunto.nombre_archivo}</p>
+                      <p className="text-[11px] text-emerald-800">
+                        Batch ID: <code className="font-mono font-bold">{resultado.lote_adjunto.batch_id}</code> ·{" "}
+                        {resultado.lote_adjunto.total_filas} filas procesadas ·{" "}
+                        {resultado.lote_adjunto.sucursales_en_alerta} sede(s) en alerta
+                      </p>
+                    </div>
+                    {resultado.lote_adjunto.archivo_descargable && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          descargarExcelLote(
+                            resultado.lote_adjunto.batch_id,
+                            `predicciones_${resultado.lote_adjunto.batch_id}.xlsx`
+                          )
+                        }
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800"
+                      >
+                        Descargar Excel (.xlsx)
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Bloque Diagnóstico ML Real + Gauge compacto */}
               {ml && (
