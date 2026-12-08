@@ -89,8 +89,12 @@ class ClienteGemini:
                 "y pega tu clave de Google AI Studio (https://aistudio.google.com/apikey)."
             )
         from google import genai
+        from google.genai import types
 
-        self._client = genai.Client(api_key=self.config.api_key)
+        self._client = genai.Client(
+            api_key=self.config.api_key,
+            http_options=types.HttpOptions(timeout=22_000),
+        )
         return self._client
 
     @staticmethod
@@ -160,9 +164,9 @@ class ClienteGemini:
         contents: list[Any],
         config_genai: Any,
     ) -> tuple[Any, str]:
-        """Ejecuta generate_content con reintento/respaldo ante picos 503 o 429 del proveedor."""
+        """Ejecuta generate_content con timeout acotado y respaldo ante 503, 429 o timeouts."""
         candidatos = [modelo_inicial]
-        for respaldo in (self.config.modelo, self.config.modelo_rapido, "gemini-flash-latest"):
+        for respaldo in (self.config.modelo_rapido, self.config.modelo, "gemini-flash-latest"):
             if respaldo and respaldo not in candidatos:
                 candidatos.append(respaldo)
 
@@ -178,10 +182,23 @@ class ClienteGemini:
             except Exception as exc:
                 ultimo_error = exc
                 msg = str(exc).upper()
-                es_transitorio = any(cod in msg for cod in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED"))
+                nombre_exc = type(exc).__name__.upper()
+                es_transitorio = any(
+                    cod in msg or cod in nombre_exc
+                    for cod in (
+                        "503",
+                        "UNAVAILABLE",
+                        "429",
+                        "RESOURCE_EXHAUSTED",
+                        "504",
+                        "DEADLINE_EXCEEDED",
+                        "TIMEOUT",
+                        "TIMED OUT",
+                    )
+                )
                 if not es_transitorio or idx >= 2:
                     raise
-                time.sleep(1.0)
+                time.sleep(0.5)
         raise ultimo_error  # pragma: no cover
 
     def completar(

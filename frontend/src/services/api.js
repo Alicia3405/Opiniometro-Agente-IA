@@ -146,7 +146,9 @@ export async function consultarAgente(mensaje, historial = null) {
     if (Array.isArray(historial) && historial.length > 0) {
       payload.historial = historial;
     }
-    const { data } = await api.post("/api/v1/agent/consultar", payload);
+    const { data } = await api.post("/api/v1/agent/consultar", payload, {
+      timeout: 120000,
+    });
     return data;
   } catch (error) {
     throw new Error(extraerMensajeError(error));
@@ -164,6 +166,7 @@ export async function consultarAgenteConArchivo(archivo, mensaje = "") {
       formData.append("mensaje", mensaje.trim());
     }
     const { data } = await api.post("/api/v1/agent/consultar-archivo", formData, {
+      timeout: 120000,
       headers: {
         "Content-Type": "multipart/form-data",
       },
