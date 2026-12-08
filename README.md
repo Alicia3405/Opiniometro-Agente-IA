@@ -69,9 +69,24 @@ Documentación interactiva: http://127.0.0.1:8000/docs
 | `GET /api/v1/metrics` | Métricas del modelo en producción |
 | `GET /api/v1/metrics/compare` | Comparación con Naive Bayes y la línea base |
 | `GET /api/v1/health` | Estado del servicio y del modelo |
+| `POST /api/v1/agent/consultar` | Consulta al Copiloto IA (Router + Tool Use + Human in the loop) |
+| `POST /api/v1/agent/aprobar` | Aprobar, editar o rechazar una acción pausada por el agente |
+| `GET /api/v1/agent/traces` | Listado de trazas auditables de ejecución del agente |
 
 Si `artifacts/model.joblib` no existe, la API usa un modelo heurístico de respaldo en `/predict` y
-`/health` lo indica (`tipo_modelo`). Para usar el modelo real, ejecuta antes el entrenamiento.
+`/health` lo indica (`tipo_modelo`). En cambio, el agente (`predecir_real`) **exige el modelo real**
+y reporta explícitamente el fallo si no está disponible.
+
+## Configuración del Agente de IA
+
+Copia `.env.example` como `.env` en la raíz del proyecto y coloca tu clave de Google Gemini:
+
+```bash
+cp .env.example .env
+# Edita .env y agrega GEMINI_API_KEY=tu_clave
+```
+
+Documentación técnica y matriz de pruebas del agente: `docs/informe_proyecto_final.md`.
 
 ## Frontend
 
