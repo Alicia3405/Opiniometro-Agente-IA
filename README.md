@@ -89,7 +89,7 @@ cp .env.example .env
 # Edita .env y agrega GEMINI_API_KEY=tu_clave
 ```
 
-Documentación técnica y matriz de pruebas del agente: `docs/informe_proyecto_final.md`.
+Documentación técnica, diagrama de flujo y matriz de pruebas del agente: `docs/informe_proyecto_final.md`, versión PDF en `docs/informe_proyecto_final.pdf` y diagrama en `docs/diagrama_flujo_agente.png`.
 
 ## Frontend
 
