@@ -40,7 +40,13 @@ def predecir_sentimiento(
     servicio: ServicioPrediccion = Depends(obtener_servicio_prediccion),
 ) -> PrediccionResponse:
     """Ejecuta la inferencia sobre el texto validado."""
-    return servicio.predecir(request.texto, modelo_solicitado=request.modelo)
+    try:
+        return servicio.predecir(request.texto, modelo_solicitado=request.modelo)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
 
 
 @router.post(

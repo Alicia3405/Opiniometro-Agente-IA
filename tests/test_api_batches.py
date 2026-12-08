@@ -196,3 +196,14 @@ def test_archivo_mayor_500_filas_retorna_202_accepted(client: TestClient):
     assert datos["estado"] == "PROCESSING"
     assert datos["total_filas"] == 505
     assert "batch_id" in datos
+
+
+def test_listar_lotes_retorna_200(client: TestClient):
+    """Verifica que GET /api/v1/batches liste los lotes recientes."""
+    resp = client.get("/api/v1/batches?limite=5")
+    assert resp.status_code == 200
+    datos = resp.json()
+    assert "total" in datos
+    assert "lotes" in datos
+    assert isinstance(datos["lotes"], list)
+

@@ -264,3 +264,22 @@ class LoteEstadoResponse(BaseModel):
     )
 
 
+class LoteResumenListaItemDTO(BaseModel):
+    """Resumen breve de un lote guardado para listados e inspecciones."""
+
+    batch_id: str
+    nombre_archivo: str
+    estado: Literal["PROCESSING", "COMPLETED", "FAILED"]
+    total_filas: int
+    fecha_creacion: str
+    tiene_alertas: bool = False
+
+
+class ListaLotesResponse(BaseModel):
+    """Listado de lotes recientes persistidos en disco."""
+
+    total: int
+    lotes: List[LoteResumenListaItemDTO]
+
+
+

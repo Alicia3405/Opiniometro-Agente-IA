@@ -52,3 +52,13 @@ def test_validacion_solo_numeros_o_simbolos_falla_con_422(client: TestClient):
 
     assert response.status_code == 422
 
+
+def test_modelo_solicitado_no_disponible_falla_con_400(client: TestClient):
+    """Verifica que pedir un modelo no empaquetado ('naive_bayes') no sea ignorado en silencio."""
+    payload = {"texto": "La comida estuvo excelente.", "modelo": "naive_bayes"}
+    response = client.post("/api/v1/predict", json=payload)
+
+    assert response.status_code == 400
+    assert "naive_bayes" in response.json()["detail"]
+
+

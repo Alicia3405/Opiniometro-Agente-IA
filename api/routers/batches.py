@@ -6,14 +6,29 @@ Endpoints:
 - GET /api/v1/batches/{id}/alerts: Consulta el diagnóstico de alertas por sucursal y palabras críticas.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, Path
+from fastapi import APIRouter, Depends, HTTPException, status, Path, Query
 from fastapi.responses import Response
 
-from api.schemas import LoteEstadoResponse, AlertasLoteResponse
+from api.schemas import LoteEstadoResponse, AlertasLoteResponse, ListaLotesResponse
 from api.service import ServicioPrediccion
 from api.dependencies import obtener_servicio_prediccion
 
 router = APIRouter(prefix="/batches", tags=["Gestión de Lotes y Alertas por Sede"])
+
+
+@router.get(
+    "",
+    response_model=ListaLotesResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Listar lotes recientes procesados",
+    description="Lista los lotes almacenados en disco con su identificador, archivo, estado y fecha.",
+)
+def listar_lotes(
+    limite: int = Query(default=20, ge=1, le=100, description="Cantidad máxima de lotes a devolver."),
+    servicio: ServicioPrediccion = Depends(obtener_servicio_prediccion),
+) -> ListaLotesResponse:
+    """Retorna el listado de lotes recientes disponibles para consulta."""
+    return servicio.listar_lotes(limite=limite)
 
 
 @router.get(

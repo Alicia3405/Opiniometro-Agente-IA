@@ -9,7 +9,8 @@ que siempre dice "positivo", saca 0,48). Detalle en `docs/resultados_experimento
 
 ## Requisitos
 
-- Python [completar versión probada, por ejemplo 3.12]
+- Python 3.10 o superior (probado con Python 3.10.11)
+- Node.js 18+ y npm (para el frontend React/Vite)
 - Conexión a internet la primera vez (descarga del dataset, de NLTK y de spaCy)
 
 ## Instalación desde cero
@@ -60,16 +61,27 @@ Documentación interactiva: http://127.0.0.1:8000/docs
 | `POST /api/v1/predict` | Clase, probabilidad y preprocesamiento paso a paso de una reseña |
 | `POST /api/v1/predict/csv` | Predicción de un archivo CSV con varias reseñas |
 | `POST /api/v1/predict/csv/export` | Descarga del CSV con la clase y la probabilidad agregadas |
+| `POST /api/v1/predict/file` | Análisis tabular (.csv / .xlsx) con alertas por sucursal y lotes en segundo plano |
+| `GET /api/v1/batches` | Listado de lotes procesados recientes |
+| `GET /api/v1/batches/{batch_id}` | Estado y resultados de un lote |
+| `GET /api/v1/batches/{batch_id}/alerts` | Diagnóstico de alertas operativas por sucursal |
+| `GET /api/v1/batches/{batch_id}/download` | Descarga del archivo Excel procesado |
 | `GET /api/v1/metrics` | Métricas del modelo en producción |
 | `GET /api/v1/metrics/compare` | Comparación con Naive Bayes y la línea base |
 | `GET /api/v1/health` | Estado del servicio y del modelo |
 
-Si `artifacts/model.joblib` no existe, la API usa un modelo heurístico de respaldo y
+Si `artifacts/model.joblib` no existe, la API usa un modelo heurístico de respaldo en `/predict` y
 `/health` lo indica (`tipo_modelo`). Para usar el modelo real, ejecuta antes el entrenamiento.
 
 ## Frontend
 
-[Completar con las instrucciones del frontend: carpeta `frontend/`, `npm install`, `npm run dev`.]
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+La interfaz web queda disponible en `http://localhost:5173` (con proxy `/api` hacia `http://127.0.0.1:8000`).
 
 ## Pruebas
 

@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from api.service import ServicioPrediccion
+from api.service import ServicioPrediccion, ServicioPrediccionNoDisponibleError
 from src.nlp.pipeline import PreprocesadorTexto
 
 
@@ -125,4 +125,24 @@ def test_estado_health_degraded_sin_modelo(tmp_path: Path):
     estado_ok = servicio.estado()
     assert estado_ok.estado == "ok"
     assert estado_ok.modelo_cargado is True
+
+
+def test_predecir_real_falla_sin_respaldo_si_no_hay_modelo(tmp_path: Path):
+    """El método predecir_real debe fallar explícitamente sin caer en heurística."""
+    servicio = ServicioPrediccion(ruta_modelo=tmp_path / "modelo_inexistente.joblib")
+    with pytest.raises(ServicioPrediccionNoDisponibleError):
+        servicio.predecir_real("La comida estuvo deliciosa.")
+
+
+def test_predecir_real_falla_si_pipeline_lanza_excepcion(tmp_path: Path):
+    """Si el pipeline cargado falla durante inferencia y permitir_respaldo=False, debe propagar error."""
+    servicio = ServicioPrediccion(ruta_modelo=tmp_path / "modelo_inexistente.joblib")
+    mock_pipeline = MagicMock()
+    mock_pipeline.predict_proba.side_effect = RuntimeError("Fallo simulado de sklearn")
+    servicio.pipeline = mock_pipeline
+    servicio.es_modelo_real = True
+
+    with pytest.raises(ServicioPrediccionNoDisponibleError, match="Fallo simulado de sklearn"):
+        servicio.predecir_real("El servicio tardó muchísimo.")
+
 

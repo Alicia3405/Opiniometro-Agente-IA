@@ -7,6 +7,7 @@ la inferencia con cálculo de métricas y el procesamiento de lotes CSV.
 
 import io
 import json
+import re
 import time
 import uuid
 from datetime import datetime
@@ -35,7 +36,13 @@ from api.schemas import (
     AlertaSucursalDTO,
     AlertasLoteResponse,
     LoteEstadoResponse,
+    LoteResumenListaItemDTO,
+    ListaLotesResponse,
 )
+
+
+class ServicioPrediccionNoDisponibleError(RuntimeError):
+    """Se lanza cuando el modelo ML real no está disponible y no se permite respaldo heurístico."""
 
 
 class ModeloHeuristicoRespaldo:
@@ -197,8 +204,27 @@ class ServicioPrediccion:
         except Exception:
             return None
 
-    def predecir(self, texto: str, modelo_solicitado: Optional[str] = "auto") -> PrediccionResponse:
-        """Clasifica una reseña individual y genera la traza paso a paso (CU1, CU3)."""
+    def predecir(
+        self,
+        texto: str,
+        modelo_solicitado: Optional[str] = "auto",
+        permitir_respaldo: bool = True,
+    ) -> PrediccionResponse:
+        """Clasifica una reseña individual y genera la traza paso a paso (CU1, CU3).
+
+        Args:
+            texto: Texto de la reseña en español.
+            modelo_solicitado: 'auto' o 'logistic_regression' (único modelo empaquetado en model.joblib).
+            permitir_respaldo: Si es False, exige el modelo scikit-learn real y lanza
+                ServicioPrediccionNoDisponibleError si no está cargado o falla.
+        """
+        modelo_norm = (modelo_solicitado or "auto").strip().lower()
+        if modelo_norm not in ("auto", "logistic_regression"):
+            raise ValueError(
+                f"El modelo '{modelo_solicitado}' no está disponible en producción. "
+                "El artefacto cargado corresponde a 'logistic_regression' (usa 'auto' o 'logistic_regression')."
+            )
+
         inicio = time.perf_counter()
 
         # 1. Ejecutar preprocesamiento didáctico paso a paso
@@ -209,25 +235,36 @@ class ServicioPrediccion:
         if self.es_modelo_real and self.pipeline is not None:
             # El pipeline de producción ya incluye el preprocesamiento como primer paso,
             # por lo que debe recibir el texto CRUDO / ORIGINAL
-            if hasattr(self.pipeline, "predict_proba"):
-                probas = self.pipeline.predict_proba([texto])[0]
-                clases = list(self.pipeline.classes_)
-                idx = int(probas.argmax())
-                clase = str(clases[idx]).lower()
-                probabilidad = float(probas[idx])
+            try:
+                if hasattr(self.pipeline, "predict_proba"):
+                    probas = self.pipeline.predict_proba([texto])[0]
+                    clases = list(self.pipeline.classes_)
+                    idx = int(probas.argmax())
+                    clase = str(clases[idx]).lower()
+                    probabilidad = float(probas[idx])
+                else:
+                    prediccion = self.pipeline.predict([texto])[0]
+                    clase = str(prediccion).lower()
+                    probabilidad = 0.90
+            except Exception as exc:
+                if not permitir_respaldo:
+                    raise ServicioPrediccionNoDisponibleError(
+                        f"Error al ejecutar la inferencia en el modelo real: {exc}"
+                    ) from exc
+                clase, probabilidad, palabras_clave = self.modelo_heuristico.predict_proba(traza)
+                modelo_usado = "Modelo de Referencia Heurístico (Respaldo por error)"
             else:
-                prediccion = self.pipeline.predict([texto])[0]
-                clase = str(prediccion).lower()
-                probabilidad = 0.90
-
-            palabras_clave = self._palabras_clave(texto)
-
-            nombre_attr = getattr(self.pipeline, "nombre_modelo", None)
-            if isinstance(nombre_attr, str) and nombre_attr.strip():
-                modelo_usado = nombre_attr
-            else:
-                modelo_usado = "Pipeline Scikit-Learn (Producción)"
+                palabras_clave = self._palabras_clave(texto)
+                nombre_attr = getattr(self.pipeline, "nombre_modelo", None)
+                if isinstance(nombre_attr, str) and nombre_attr.strip():
+                    modelo_usado = nombre_attr
+                else:
+                    modelo_usado = "Pipeline Scikit-Learn (Producción)"
         else:
+            if not permitir_respaldo:
+                raise ServicioPrediccionNoDisponibleError(
+                    "El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible."
+                )
             # Modelo heurístico calibrado de desarrollo
             clase, probabilidad, palabras_clave = self.modelo_heuristico.predict_proba(traza)
             modelo_usado = "Modelo de Referencia Heurístico (Base)"
@@ -252,6 +289,10 @@ class ServicioPrediccion:
             preprocesamiento=dto_preprocesamiento,
             palabras_clave=palabras_clave,
         )
+
+    def predecir_real(self, texto: str) -> PrediccionResponse:
+        """Ejecuta la predicción exigiendo el modelo real de scikit-learn (sin respaldo heurístico)."""
+        return self.predecir(texto, modelo_solicitado="auto", permitir_respaldo=False)
 
     def predecir_lote(self, textos: List[str]) -> PrediccionLoteResponse:
         """Clasifica una lista de textos y calcula estadísticas consolidadas (CU2)."""
@@ -317,15 +358,16 @@ class ServicioPrediccion:
             else:
                 columna_candidata = df.columns[0]
 
-        textos = df[columna_candidata].fillna("").astype(str).tolist()
+        serie_textos = df[columna_candidata].fillna("").astype(str)
+        mascara_no_vacios = serie_textos.str.strip().ne("")
+        textos = serie_textos[mascara_no_vacios].tolist()
         lote_response = self.predecir_lote(textos)
 
-        # Construir CSV con las predicciones añadidas
+        # Construir CSV con las predicciones añadidas sobre las mismas filas no vacías
         clases = [item.clase for item in lote_response.resultados]
         probas = [item.probabilidad for item in lote_response.resultados]
 
-        # Ajustar longitud si hubo filas vacías omitidas
-        df_export = df.iloc[: len(clases)].copy()
+        df_export = df.loc[mascara_no_vacios].copy()
         df_export["prediccion_sentimiento"] = clases
         df_export["probabilidad"] = probas
 
@@ -525,6 +567,14 @@ class ServicioPrediccion:
                 nivel = "CRITICO"
                 msj = f"Alerta crítica: tasa de quejas general del {pct_insat}%. Urge auditoría en cocina y salón."
 
+            textos_quejas_gral = " ".join(
+                df_evaluado[df_evaluado["sentimiento"] == "Negativo"]["_texto_analisis"].dropna().astype(str).tolist()
+            ).lower()
+            palabras_gral = [
+                w for w in palabras_criticas_base
+                if re.search(rf"\b{re.escape(w)}\b", textos_quejas_gral)
+            ][:4]
+
             alertas.append(
                 AlertaSucursalDTO(
                     sucursal="General (Sin desglose de sucursal)",
@@ -534,7 +584,7 @@ class ServicioPrediccion:
                     porcentaje_insatisfaccion=pct_insat,
                     nivel_alerta=nivel,
                     mensaje=msj,
-                    palabras_criticas=[],
+                    palabras_criticas=palabras_gral,
                 )
             )
             return AlertasLoteResponse(
@@ -569,11 +619,14 @@ class ServicioPrediccion:
                 sucursales_en_alerta += 1
                 msj = f"Alerta crítica: {pct_insat}% de quejas. Requiere intervención inmediata de operaciones."
 
-            # Detección de palabras críticas en quejas de esta sede
+            # Detección de palabras críticas en quejas de esta sede (por palabra completa)
             textos_quejas = " ".join(
                 df_sede[df_sede["sentimiento"] == "Negativo"]["_texto_analisis"].dropna().astype(str).tolist()
             ).lower()
-            palabras_detectadas = [w for w in palabras_criticas_base if w in textos_quejas][:4]
+            palabras_detectadas = [
+                w for w in palabras_criticas_base
+                if re.search(rf"\b{re.escape(w)}\b", textos_quejas)
+            ][:4]
 
             alertas.append(
                 AlertaSucursalDTO(
@@ -850,5 +903,37 @@ class ServicioPrediccion:
             return AlertasLoteResponse(**data)
         except Exception:
             return None
+
+    def listar_lotes(self, limite: int = 20) -> ListaLotesResponse:
+        """Lista los lotes almacenados en BATCHES_DIR ordenados del más reciente al más antiguo."""
+        lotes: List[LoteResumenListaItemDTO] = []
+        if BATCHES_DIR.exists():
+            archivos = sorted(
+                (p for p in BATCHES_DIR.glob("*.json") if not p.name.endswith("_alerts.json")),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            for ruta in archivos:
+                try:
+                    with open(ruta, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    batch_id = data["batch_id"]
+                    lotes.append(
+                        LoteResumenListaItemDTO(
+                            batch_id=batch_id,
+                            nombre_archivo=data.get("nombre_archivo", ruta.name),
+                            estado=data.get("estado", "COMPLETED"),
+                            total_filas=int(data.get("total_filas", 0)),
+                            fecha_creacion=data.get("fecha_creacion", ""),
+                            tiene_alertas=(BATCHES_DIR / f"{batch_id}_alerts.json").exists(),
+                        )
+                    )
+                except Exception:
+                    continue
+                if len(lotes) >= limite:
+                    break
+
+        lotes.sort(key=lambda item: item.fecha_creacion, reverse=True)
+        return ListaLotesResponse(total=len(lotes), lotes=lotes[:limite])
 
 

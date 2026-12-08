@@ -26,4 +26,4 @@ jupyter>=1.0.0
 
 # Suite de Pruebas Automatizadas
 pytest>=8.0.0
-httpx2>=2.0 
+python-dotenv>=1.0.0
