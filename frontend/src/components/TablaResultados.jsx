@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 
-export default function TablaResultados({ resultados = [] }) {
+export default function TablaResultados({ resultados = [], onAuditarResena }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtroSentimiento, setFiltroSentimiento] = useState("TODOS");
   const [filtroSucursal, setFiltroSucursal] = useState("TODAS");
@@ -60,11 +60,11 @@ export default function TablaResultados({ resultados = [] }) {
   if (!resultados || resultados.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6 space-y-4">
-      {/* Encabezado y controles */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-xs space-y-4">
+      {/* Encabezado, buscador y filtros integrados */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-stone-900">
+          <h3 className="text-base font-bold text-[#1b241e]">
             Detalle de Reseñas Clasificadas
           </h3>
           <p className="text-xs text-stone-500">
@@ -72,43 +72,38 @@ export default function TablaResultados({ resultados = [] }) {
           </p>
         </div>
 
-        {/* Buscador */}
-        <div className="relative w-full sm:w-72">
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => {
-              setBusqueda(e.target.value);
-              setPaginaActual(1);
-            }}
-            placeholder="Buscar por palabra o sede..."
-            className="w-full rounded-xl border border-stone-300 py-2 pl-9 pr-3 text-xs text-stone-800 placeholder-stone-400 focus:border-stone-500 focus:outline-none focus:ring-1 focus:ring-stone-500"
-          />
-          <svg
-            className="absolute left-3 top-2.5 h-4 w-4 text-stone-400"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </div>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-56">
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => {
+                setBusqueda(e.target.value);
+                setPaginaActual(1);
+              }}
+              placeholder="Buscar por palabra o sede..."
+              className="w-full rounded-xl border border-[#dcd5c7] bg-[#faf8f3] py-1.5 pl-8 pr-3 text-xs text-stone-800 placeholder-stone-400 focus:border-[#c84b17] focus:bg-white focus:outline-none"
+            />
+            <svg
+              className="absolute left-2.5 top-2 h-3.5 w-3.5 text-stone-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
 
-      {/* Barra de Filtros */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-stone-100 py-3">
-        {/* Filtros de Sentimiento */}
-        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setFiltroSentimiento("TODOS");
               setPaginaActual(1);
             }}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
               filtroSentimiento === "TODOS"
-                ? "bg-stone-900 text-white"
-                : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                ? "bg-[#102319] text-white"
+                : "bg-[#faf8f3] text-stone-600 border border-[#e5dfd2] hover:bg-stone-100"
             }`}
           >
             Todas ({resultados.length})
@@ -119,10 +114,10 @@ export default function TablaResultados({ resultados = [] }) {
               setFiltroSentimiento("POSITIVO");
               setPaginaActual(1);
             }}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
               filtroSentimiento === "POSITIVO"
                 ? "bg-emerald-700 text-white"
-                : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                : "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
             }`}
           >
             Positivas ({resultados.filter((r) => r.sentimiento === "Positivo").length})
@@ -133,43 +128,39 @@ export default function TablaResultados({ resultados = [] }) {
               setFiltroSentimiento("NEGATIVO");
               setPaginaActual(1);
             }}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
               filtroSentimiento === "NEGATIVO"
                 ? "bg-rose-700 text-white"
-                : "bg-rose-50 text-rose-800 hover:bg-rose-100"
+                : "bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100"
             }`}
           >
             Negativas ({resultados.filter((r) => r.sentimiento === "Negativo").length})
           </button>
-        </div>
 
-        {/* Filtro por Sucursal (si aplica) */}
-        {tieneSucursal && (
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-stone-500 font-medium">Sede:</label>
+          {tieneSucursal && (
             <select
               value={filtroSucursal}
               onChange={(e) => {
                 setFiltroSucursal(e.target.value);
                 setPaginaActual(1);
               }}
-              className="rounded-lg border border-stone-300 bg-white py-1 px-2.5 text-xs text-stone-700 focus:outline-none focus:ring-1 focus:ring-stone-500"
+              className="rounded-xl border border-[#dcd5c7] bg-white py-1 px-2.5 text-xs text-stone-700 focus:outline-none"
             >
-              <option value="TODAS">Todas las sedes</option>
+              <option value="TODAS">Sede: Todas</option>
               {sucursalesUnicas.map((sede) => (
                 <option key={sede} value={sede}>
                   {sede}
                 </option>
               ))}
             </select>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Tabla */}
-      <div className="overflow-x-auto rounded-xl border border-stone-200">
-        <table className="min-w-full divide-y divide-stone-200 text-left text-xs">
-          <thead className="bg-stone-50 text-stone-600 font-medium">
+      <div className="overflow-x-auto rounded-xl border border-[#e5dfd2]">
+        <table className="min-w-[640px] w-full divide-y divide-stone-200 text-left text-xs">
+          <thead className="bg-[#faf8f3] text-stone-600 font-semibold">
             <tr>
               <th scope="col" className="w-12 px-3 py-3 text-center">#</th>
               <th scope="col" className="px-4 py-3">Opinión del Cliente</th>
@@ -177,12 +168,13 @@ export default function TablaResultados({ resultados = [] }) {
               <th scope="col" className="w-28 px-3 py-3 text-center">Certeza</th>
               {tieneSucursal && <th scope="col" className="w-32 px-3 py-3">Sucursal</th>}
               {tieneFecha && <th scope="col" className="w-28 px-3 py-3">Fecha</th>}
+              {onAuditarResena && <th scope="col" className="w-24 px-3 py-3 text-right">Acción</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 bg-white">
             {itemsPagina.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-stone-500">
+                <td colSpan={7} className="py-8 text-center text-stone-500">
                   No se encontraron opiniones que coincidan con los filtros seleccionados.
                 </td>
               </tr>
@@ -256,6 +248,21 @@ export default function TablaResultados({ resultados = [] }) {
                     {tieneFecha && (
                       <td className="px-3 py-3 text-stone-500 whitespace-nowrap text-[11px]">
                         {item.fecha || "—"}
+                      </td>
+                    )}
+                    {onAuditarResena && (
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAuditarResena(
+                              `Analiza esta reseña${item.sucursal ? ` de la sucursal ${item.sucursal}` : ""}: ${item.reseña_original}`
+                            )
+                          }
+                          className="rounded-lg border border-[#dcd5c7] bg-[#faf8f3] px-2.5 py-1 text-[11px] font-semibold text-[#14281d] hover:bg-[#c84b17] hover:text-white hover:border-[#c84b17] transition"
+                        >
+                          Auditar
+                        </button>
                       </td>
                     )}
                   </tr>

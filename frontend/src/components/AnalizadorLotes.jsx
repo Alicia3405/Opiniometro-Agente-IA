@@ -18,7 +18,6 @@ export default function AnalizadorLotes({ onConsultarLoteEnAgente }) {
 
   const pollingRef = useRef(null);
 
-  // Limpiar polling al desmontar
   useEffect(() => {
     return () => {
       if (pollingRef.current) clearInterval(pollingRef.current);
@@ -39,7 +38,6 @@ export default function AnalizadorLotes({ onConsultarLoteEnAgente }) {
           setCargando(false);
           setProgreso(null);
 
-          // Si tiene sucursales, cargar alertas
           if (estadoActual.resumen?.tiene_sucursales) {
             cargarAlertas(batchId);
           }
@@ -63,7 +61,6 @@ export default function AnalizadorLotes({ onConsultarLoteEnAgente }) {
       const dataAlertas = await obtenerAlertasLote(batchId);
       setAlertas(dataAlertas);
     } catch (err) {
-      // Las alertas son complementarias, no bloquean la visualización del lote
       console.warn("No se pudieron cargar alertas de sede:", err.message);
     }
   };
@@ -89,7 +86,6 @@ export default function AnalizadorLotes({ onConsultarLoteEnAgente }) {
           cargarAlertas(data.batch_id);
         }
       } else if (data.estado === "PROCESSING") {
-        // Iniciar sondeo en segundo plano para lotes de > 500 filas
         iniciarPolling(data.batch_id);
       } else if (data.estado === "FAILED") {
         setError(data.error || "El procesamiento del lote ha fallado.");
@@ -112,55 +108,80 @@ export default function AnalizadorLotes({ onConsultarLoteEnAgente }) {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* Selector y Carga de Archivo */}
-      <CargaArchivo
-        onProcesar={handleProcesar}
-        cargando={cargando}
-        progreso={progreso}
-      />
+    <div className="space-y-5">
+      {/* FILA 1: Carga de Archivo (5/12) + Resultados del Lote (7/12) */}
+      <div className="grid gap-5 xl:grid-cols-12 xl:items-stretch">
+        <div className="xl:col-span-5">
+          <CargaArchivo
+            onProcesar={handleProcesar}
+            cargando={cargando}
+            progreso={progreso}
+            hayLote={Boolean(lote)}
+            onReiniciar={handleReiniciar}
+          />
+        </div>
+
+        <div className="xl:col-span-7">
+          {lote ? (
+            <ResumenLote
+              lote={lote}
+              onConsultarLoteEnAgente={onConsultarLoteEnAgente}
+            />
+          ) : (
+            <section className="flex h-full flex-col justify-between rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-xs">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#c84b17]">
+                  Resultados del Lote
+                </p>
+                <h2 className="mt-1 text-base font-bold text-[#1b241e]">
+                  Esperando archivo para analizar
+                </h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Al procesar un CSV o Excel verás aquí el resumen de satisfacción, las alertas por sucursal y la descarga en Excel.
+                </p>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {["Total Analizadas", "Positivas", "Negativas (Quejas)", "Diagnóstico General"].map(
+                  (titulo) => (
+                    <div
+                      key={titulo}
+                      className="rounded-xl border border-dashed border-[#dcd5c7] bg-[#faf8f3] p-3.5"
+                    >
+                      <p className="text-[11px] font-medium text-stone-500">{titulo}</p>
+                      <p className="mt-2 text-lg font-bold text-stone-300">—</p>
+                    </div>
+                  )
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
 
       {/* Banner de Error General */}
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 flex items-start gap-3">
-          <svg className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+          <svg className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <div>
-            <p className="font-semibold">No se pudo procesar el archivo</p>
+            <p className="font-bold">No se pudo procesar el archivo</p>
             <p className="mt-0.5">{error}</p>
           </div>
         </div>
       )}
 
-      {/* Resultados una vez completado */}
+      {/* FILA 2: Monitoreo por Sede (Alertas) */}
+      {lote && alertas && <AlertasSucursal alertasData={alertas} />}
+
+      {/* FILA 3: Tabla Interactiva de Opiniones con acción hacia Copiloto IA */}
       {lote && (
-        <div className="space-y-6">
-          {/* Botón superior para procesar otro archivo */}
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleReiniciar}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              <span>Subir otro archivo</span>
-            </button>
-          </div>
-
-          {/* 1. Resumen Estadístico con Descarga Excel */}
-          <ResumenLote lote={lote} onConsultarLoteEnAgente={onConsultarLoteEnAgente} />
-
-          {/* 2. Alertas por Sucursal (si existen sedes en el archivo) */}
-          {alertas && <AlertasSucursal alertasData={alertas} />}
-
-          {/* 3. Tabla Interactiva de Opiniones con Certeza y Paginación */}
-          <TablaResultados resultados={lote.resultados || []} />
-        </div>
+        <TablaResultados
+          resultados={lote.resultados || []}
+          onAuditarResena={onConsultarLoteEnAgente}
+        />
       )}
     </div>
   );
 }
-

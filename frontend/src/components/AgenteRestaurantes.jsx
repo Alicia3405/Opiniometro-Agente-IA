@@ -17,7 +17,7 @@ const ESCENARIOS_DEMO = [
   },
   {
     etiqueta: "3. Alertas de lotes (Otra ruta)",
-    color: "bg-amber-600",
+    color: "bg-amber-500",
     mensaje: "¿Qué lotes recientes tenemos procesados y qué alertas hay por sucursal?",
   },
   {
@@ -136,7 +136,6 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
 
   const estiloEstado = resultado ? ESTILOS_ESTADO[resultado.estado] || ESTILOS_ESTADO.COMPLETED : null;
 
-  // Probabilidades para el gauge cuando el agente invocó clasificar_resena_ml
   const ml = resultado?.clasificacion_ml;
   const mlEsPos = ml?.clase === "positivo";
   const mlProbDom = ml ? Number(ml.probabilidad || 0.5) : 0.5;
@@ -144,69 +143,66 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
   const mlProbNeg = ml ? (mlEsPos ? 1 - mlProbDom : mlProbDom) : 0.5;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-      {/* COLUMNA IZQUIERDA (7/12): Consola de consulta + Diagnóstico ML */}
-      <div className="space-y-6 lg:col-span-7">
-        <section className="rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#14281d] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-1 border-b border-stone-100 pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-[#1b241e]">
-                Consulta al Copiloto Operativo
-              </h2>
-              <span className="rounded-full border border-[#e5dfd2] bg-[#faf8f2] px-3 py-0.5 text-[11px] font-semibold text-[#14281d]">
-                Router · Tool Use · HITL
-              </span>
+    <div className="grid gap-5 xl:grid-cols-12 xl:items-start">
+      {/* COLUMNA 1 (4/12): Consulta al Copiloto + Análisis del Enrutador & Diagnóstico ML */}
+      <div className="space-y-4 xl:col-span-4">
+        {/* Tarjeta superior: Consulta */}
+        <section className="rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-100 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-[#1b241e]">Consulta al Copiloto Operativo</h2>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Enruta tu solicitud, consulta el modelo real del Opiniómetro o alertas de lotes, y solicita aprobación ante acciones críticas.
+              </p>
             </div>
-            <p className="text-sm text-stone-500">
-              Enruta tu solicitud, consulta el modelo real del Opiniómetro o alertas de lotes, y solicita aprobación ante acciones críticas.
-            </p>
-          </div>
-
-          {/* Botones de escenarios demo */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-              Escenarios demo:
+            <span className="rounded-full border border-[#e5dfd2] bg-[#faf8f3] px-2.5 py-0.5 text-[10px] font-semibold text-[#14281d]">
+              Router · Tool Use · HITL
             </span>
-            {ESCENARIOS_DEMO.map((ej, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  setMensaje(ej.mensaje);
-                  setHistorial([]);
-                  setErrorRed(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#e5dfd2] bg-[#faf8f2] px-3 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
-              >
-                <span className={`h-2 w-2 rounded-full ${ej.color}`} />
-                {ej.etiqueta}
-              </button>
-            ))}
           </div>
 
-          <form onSubmit={handleConsultar} className="mt-4 space-y-3">
-            <div className="relative">
-              <textarea
-                rows={4}
-                value={mensaje}
-                onChange={(e) => setMensaje(e.target.value)}
-                placeholder="Escribe una reseña para auditar, pide el estado de un lote/sucursal, o prueba una consulta..."
-                className="w-full resize-y rounded-xl border border-[#dcd5c7] bg-[#fdfcf9] p-4 text-sm text-[#1b241e] placeholder-stone-400 focus:border-[#c84b17] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#c84b17]"
-                disabled={cargando}
-              />
+          <div className="mt-3.5 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+              Escenarios demo:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {ESCENARIOS_DEMO.map((ej, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    setMensaje(ej.mensaje);
+                    setHistorial([]);
+                    setErrorRed(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#e5dfd2] bg-[#faf8f3] px-2.5 py-1 text-[11px] font-medium text-stone-700 transition hover:bg-stone-100"
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${ej.color}`} />
+                  {ej.etiqueta}
+                </button>
+              ))}
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <form onSubmit={handleConsultar} className="mt-3.5 space-y-3">
+            <textarea
+              rows={4}
+              value={mensaje}
+              onChange={(e) => setMensaje(e.target.value)}
+              placeholder="Escribe una reseña para auditar, consulta alertas de un lote o prueba los límites..."
+              className="w-full resize-y rounded-xl border border-[#dcd5c7] bg-[#fdfcf9] p-3 text-xs leading-relaxed text-[#1b241e] placeholder-stone-400 focus:border-[#c84b17] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#c84b17]"
+              disabled={cargando}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="submit"
                   disabled={cargando || !mensaje.trim()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#c84b17] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a63a0e] active:scale-95 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#c84b17] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#a63a0e] disabled:opacity-40"
                 >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
-                  {cargando ? "Ejecutando agente..." : "Enviar al Agente"}
+                  {cargando ? "Ejecutando..." : "Enviar al Agente"}
                 </button>
                 {(mensaje || resultado) && (
                   <button
@@ -217,134 +213,141 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                       setHistorial([]);
                       setErrorRed(null);
                     }}
-                    className="rounded-xl border border-[#dcd5c7] bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+                    className="rounded-xl border border-[#dcd5c7] bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
                   >
                     Nueva consulta
                   </button>
                 )}
               </div>
-              <span className="text-xs text-stone-400">{mensaje.length} / 4000 caracteres</span>
+              <span className="text-[11px] text-stone-400">{mensaje.length} / 4000 caracteres</span>
             </div>
           </form>
         </section>
 
         {errorRed && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-            <p className="font-semibold">Error de comunicación</p>
-            <p className="mt-0.5 text-xs">{errorRed}</p>
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+            <p className="font-bold">Error de comunicación</p>
+            <p className="mt-1">{errorRed}</p>
           </div>
         )}
 
-        {resultado && (
-          <section className="rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-sm sm:p-6 space-y-5">
-            {/* Encabezado de ruta y estado */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${estiloEstado.badge}`}>
-                  {estiloEstado.texto}
-                </span>
-                {resultado.ruta && (
-                  <span className="rounded-full border border-[#e5dfd2] bg-[#faf8f2] px-3 py-1 text-xs font-medium text-[#14281d]">
-                    Ruta: <strong>{resultado.ruta}</strong>
-                    {resultado.confianza_router != null && ` (${Math.round(resultado.confianza_router * 100)}%)`}
+        {/* Tarjeta inferior: Análisis del Enrutador & Diagnóstico IA */}
+        <section className="rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-xs space-y-3.5">
+          <div className="border-b border-stone-100 pb-2.5">
+            <h3 className="text-sm font-bold text-[#1b241e]">
+              Análisis del Enrutador & Diagnóstico IA
+            </h3>
+          </div>
+
+          {!resultado ? (
+            <p className="text-xs text-stone-400">
+              Aquí verás la ruta decidida por el Router, la respuesta del agente y el diagnóstico del modelo real del primer parcial.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${estiloEstado.badge}`}>
+                    {estiloEstado.texto}
+                  </span>
+                  {resultado.ruta && (
+                    <span className="rounded-full border border-[#e5dfd2] bg-[#faf8f3] px-2.5 py-0.5 font-medium text-[#14281d]">
+                      Ruta: <strong>{resultado.ruta}</strong>
+                      {resultado.confianza_router != null && ` (${Math.round(resultado.confianza_router * 100)}%)`}
+                    </span>
+                  )}
+                </div>
+                {resultado.traza?.tiempo_ms != null && (
+                  <span className="text-stone-400 font-mono">
+                    ID: {resultado.traza.trace_id} · {resultado.traza.tiempo_ms} ms
                   </span>
                 )}
               </div>
-              {resultado.traza?.tiempo_ms != null && (
-                <span className="text-xs text-stone-500">
-                  {resultado.traza.tiempo_ms} ms · ID: <code>{resultado.traza.trace_id}</code>
-                </span>
+
+              {resultado.motivo_router && (
+                <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f3] px-3 py-2 text-xs text-stone-600">
+                  <strong className="text-[#14281d]">Criterio del Router:</strong> {resultado.motivo_router}
+                </div>
               )}
-            </div>
 
-            {resultado.motivo_router && (
-              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f2] px-3.5 py-2 text-xs text-stone-600">
-                <strong className="text-[#14281d]">Criterio del Router:</strong> {resultado.motivo_router}
+              <div className="whitespace-pre-line text-xs leading-relaxed text-[#1b241e]">
+                {resultado.respuesta}
               </div>
-            )}
 
-            <div className="whitespace-pre-line text-sm leading-relaxed text-[#1b241e]">
-              {resultado.respuesta}
-            </div>
-
-            {/* Resultado real del modelo ML del 1er parcial + Gauge semicircular */}
-            {ml && (
-              <div className="grid gap-4 rounded-2xl border border-[#e5dfd2] bg-[#fdfcf9] p-4 sm:grid-cols-[1fr_205px] sm:items-center">
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+              {/* Bloque Diagnóstico ML Real + Gauge compacto */}
+              {ml && (
+                <div className="grid gap-3 rounded-xl border border-[#e5dfd2] bg-[#faf8f3] p-3.5 sm:grid-cols-[1fr_175px] sm:items-center">
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
                       Diagnóstico ML Real (Herramienta 1er Parcial)
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-lg px-2.5 py-0.5 text-sm font-extrabold uppercase ${
-                          mlEsPos ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-[#9a3412]"
-                        }`}
-                      >
-                        {ml.clase} · {ml.confianza_porcentaje}% certeza
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p
+                      className={`text-sm font-extrabold uppercase ${
+                        mlEsPos ? "text-emerald-800" : "text-[#c8341c]"
+                      }`}
+                    >
+                      {ml.clase} · {ml.confianza_porcentaje}% certeza
+                    </p>
+                    <p className="text-[11px] text-stone-500">
                       {ml.modelo_usado} · {ml.tiempo_ms} ms
                     </p>
+
+                    {Array.isArray(ml.palabras_clave) && ml.palabras_clave.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                          Palabras clave determinantes
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {ml.palabras_clave.map((pk, idx) => (
+                            <span
+                              key={idx}
+                              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                pk.polaridad === "positivo"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : "border-rose-200 bg-rose-50 text-rose-900"
+                              }`}
+                            >
+                              {pk.palabra} ({pk.peso > 0 ? `+${pk.peso}` : pk.peso})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  {Array.isArray(ml.palabras_clave) && ml.palabras_clave.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                        Palabras clave determinantes
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {ml.palabras_clave.map((pk, idx) => (
-                          <span
-                            key={idx}
-                            className={`rounded-full border px-2.5 py-0.5 text-xs font-mono ${
-                              pk.polaridad === "positivo"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-rose-200 bg-rose-50 text-rose-800"
-                            }`}
-                          >
-                            {pk.palabra} ({pk.peso > 0 ? `+${pk.peso}` : pk.peso})
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <GaugeSentimiento
+                    esPositivo={mlEsPos}
+                    probPositivo={mlProbPos}
+                    probNegativo={mlProbNeg}
+                  />
                 </div>
-
-                <GaugeSentimiento
-                  esPositivo={mlEsPos}
-                  probPositivo={mlProbPos}
-                  probNegativo={mlProbNeg}
-                />
-              </div>
-            )}
-          </section>
-        )}
+              )}
+            </>
+          )}
+        </section>
       </div>
 
-      {/* COLUMNA DERECHA (5/12): Panel Copiloto Supervisión Humana (HITL) + Traza Auditable */}
-      <div className="space-y-6 lg:col-span-5">
-        {/* Panel HITL / Supervisión */}
-        <section className="rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#c84b17] bg-white p-5 shadow-sm space-y-4">
+      {/* COLUMNA 2 (4/12): Copiloto Operativo · Supervisión Humana (HITL) */}
+      <div className="xl:col-span-4">
+        <section className="rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#c84b17] bg-white p-5 shadow-xs space-y-4">
           <div className="border-b border-stone-100 pb-3">
-            <h3 className="text-base font-bold text-[#1b241e]">
+            <h2 className="text-base font-bold text-[#1b241e]">
               Copiloto Operativo · Supervisión Humana
-            </h3>
-            <p className="text-xs text-stone-500">
+            </h2>
+            <p className="mt-0.5 text-xs text-stone-500">
               Asistente en vivo · Control de riesgo fuera del modelo (HITL)
             </p>
           </div>
 
           {resultado?.estado === "WAITING_APPROVAL" && resultado.propuesta_pendiente ? (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-900">
-                Alerta en {resultado.propuesta_pendiente.argumentos.sucursal || "General"} (
+                ⚠ Alerta en {resultado.propuesta_pendiente.argumentos.sucursal || "General"} (
                 {resultado.propuesta_pendiente.argumentos.tipo_accion})
               </div>
 
-              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f2] p-3 text-xs text-stone-700">
-                <span className="font-semibold text-[#14281d]">Diagnóstico detectado:</span>{" "}
+              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f3] p-3 text-xs text-stone-700">
+                <strong className="text-[#14281d]">Diagnóstico detectado:</strong>{" "}
                 {resultado.propuesta_pendiente.argumentos.resumen_diagnostico}
               </div>
 
@@ -353,22 +356,22 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                   Propuesta de Respuesta al Cliente (Editable):
                 </label>
                 <textarea
-                  rows={4}
+                  rows={6}
                   value={respuestaEditada}
                   onChange={(e) => setRespuestaEditada(e.target.value)}
                   className="w-full rounded-xl border border-[#dcd5c7] bg-white p-3 text-xs leading-relaxed text-[#1b241e] focus:border-[#c84b17] focus:outline-none"
                 />
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-stone-600">
-                    Prioridad
+                    Prioridad:
                   </label>
                   <select
                     value={prioridadEditada}
                     onChange={(e) => setPrioridadEditada(e.target.value)}
-                    className="w-full rounded-lg border border-[#dcd5c7] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#dcd5c7] bg-white px-2.5 py-2 text-xs"
                   >
                     <option value="alta">alta</option>
                     <option value="media">media</option>
@@ -377,14 +380,14 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-stone-600">
-                    Motivo (si rechazas)
+                    Motivo (si rechazas):
                   </label>
                   <input
                     type="text"
                     value={motivoRechazo}
                     onChange={(e) => setMotivoRechazo(e.target.value)}
                     placeholder="Ej. Resuelto en mesa"
-                    className="w-full rounded-lg border border-[#dcd5c7] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-[#dcd5c7] bg-white px-2.5 py-2 text-xs"
                   />
                 </div>
               </div>
@@ -394,7 +397,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                   type="button"
                   disabled={procesandoHitl}
                   onClick={() => handleDecisionHitl("aprobar")}
-                  className="flex-1 rounded-xl bg-[#c84b17] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#a63a0e] disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-[#c84b17] px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#a63a0e] disabled:opacity-50"
                 >
                   ✓ Aprobar y Registrar
                 </button>
@@ -402,7 +405,7 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                   type="button"
                   disabled={procesandoHitl}
                   onClick={() => handleDecisionHitl("editar")}
-                  className="rounded-xl border border-[#14281d] bg-[#14281d] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#1e3a2b] disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-[#102319] px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#1a3828] disabled:opacity-50"
                 >
                   ✎ Guardar edición
                 </button>
@@ -410,13 +413,13 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                   type="button"
                   disabled={procesandoHitl}
                   onClick={() => handleDecisionHitl("rechazar")}
-                  className="w-full rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                  className="w-full rounded-xl border border-[#dcd5c7] bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 disabled:opacity-50"
                 >
                   Rechazar acción
                 </button>
               </div>
 
-              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f2] p-3 text-[11px] text-stone-600 space-y-1.5">
+              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f3] p-3 text-[11px] text-stone-600 space-y-1">
                 <p className="font-bold text-[#14281d]">Acción operativa pendiente:</p>
                 <p>
                   Herramienta: <code>{resultado.propuesta_pendiente.herramienta}</code>
@@ -427,9 +430,9 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
               </div>
             </div>
           ) : resultado?.accion_registrada ? (
-            <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
-              <div className="flex items-center justify-between">
-                <span className="font-bold">✓ Acción Operativa Registrada</span>
+            <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+              <div className="flex items-center justify-between font-bold">
+                <span>✓ Acción Operativa Registrada</span>
                 <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] border border-emerald-200">
                   {resultado.accion_registrada.accion_id}
                 </span>
@@ -438,130 +441,124 @@ export default function AgenteRestaurantes({ borradorInicial = null }) {
                 <strong>Sucursal:</strong> {resultado.accion_registrada.sucursal} ·{" "}
                 <strong>Prioridad:</strong> {resultado.accion_registrada.prioridad}
               </p>
-              <p>
+              <p className="leading-relaxed">
                 <strong>Respuesta aprobada:</strong> {resultado.accion_registrada.borrador_respuesta_cliente}
               </p>
             </div>
           ) : (
             <div className="space-y-3 text-xs text-stone-600">
-              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f2] p-3.5 space-y-2">
-                <p className="font-semibold text-[#14281d]">Política de control activa:</p>
-                <ul className="space-y-1.5 text-stone-600">
-                  <li>
-                    <span className="font-semibold text-emerald-800">• Automático:</span> clasificar reseñas ML, listar lotes, ver alertas y métricas.
-                  </li>
-                  <li>
-                    <span className="font-semibold text-[#c84b17]">• Pausa HITL:</span> ante quejas negativas, propone acción operativa y borrador editable antes de guardar.
-                  </li>
-                </ul>
+              <div className="rounded-xl border border-[#e5dfd2] bg-[#faf8f3] p-4 space-y-2">
+                <p className="font-bold text-[#14281d]">Política de aprobación en código:</p>
+                <p>• <strong>Automático:</strong> clasificar reseñas ML, listar lotes, consultar alertas y métricas.</p>
+                <p>• <strong>Pausa HITL:</strong> al detectar una queja negativa que amerita acción formal, el agente propone el registro y espera tu aprobación o edición aquí.</p>
               </div>
               <p className="text-[11px] text-stone-400">
-                Selecciona <strong>"1. Queja (Modelo ML + HITL)"</strong> a la izquierda para ver la pausa y aprobación en vivo.
+                Prueba <strong>"1. Queja (Modelo ML + HITL)"</strong> para activar este panel interactivo.
               </p>
             </div>
           )}
         </section>
+      </div>
 
-        {/* Panel de Traza Auditable */}
-        {resultado?.traza && (
-          <section className="rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setMostrarTraza(!mostrarTraza)}
-              className="flex w-full items-center justify-between text-left"
-            >
-              <div>
-                <h3 className="text-sm font-bold text-[#1b241e]">
-                  Registro y Traza ({resultado.traza.eventos?.length || 0} eventos)
-                </h3>
-                <p className="text-[11px] text-stone-500">
-                  Auditoría reproducible de ruta, herramientas y errores
-                </p>
-              </div>
-              <span className="rounded-lg border border-[#e5dfd2] bg-[#faf8f2] px-2.5 py-1 text-xs font-semibold text-[#14281d]">
+      {/* COLUMNA 3 (4/12): Registro y Traza */}
+      <div className="xl:col-span-4">
+        <section className="rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-[#1b241e]">
+                Registro y Traza ({resultado?.traza?.eventos?.length || 0} eventos)
+              </h2>
+            </div>
+            {resultado?.traza && (
+              <button
+                type="button"
+                onClick={() => setMostrarTraza(!mostrarTraza)}
+                className="rounded-lg border border-[#dcd5c7] bg-[#faf8f3] px-3 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+              >
                 {mostrarTraza ? "Ocultar" : "Mostrar"}
-              </span>
-            </button>
+              </button>
+            )}
+          </div>
 
-            {mostrarTraza && (
-              <div className="mt-4 space-y-3 border-t border-stone-100 pt-3">
+          {!resultado?.traza ? (
+            <p className="text-xs text-stone-400">
+              Cuando ejecutes una consulta verás aquí las herramientas invocadas, sus argumentos JSON, la secuencia completa de eventos y el consumo de tokens.
+            </p>
+          ) : (
+            mostrarTraza && (
+              <div className="space-y-4">
                 {Array.isArray(resultado.traza.herramientas_ejecutadas) &&
                   resultado.traza.herramientas_ejecutadas.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                        Herramientas ejecutadas
-                      </p>
+                    <div className="space-y-2.5">
                       {resultado.traza.herramientas_ejecutadas.map((h, idx) => (
                         <div
                           key={idx}
-                          className={`rounded-xl border p-2.5 text-xs ${
-                            h.es_error ? "border-rose-200 bg-rose-50" : "border-[#e5dfd2] bg-[#faf8f2]"
+                          className={`rounded-xl border p-3 text-xs ${
+                            h.es_error ? "border-rose-200 bg-rose-50" : "border-[#e5dfd2] bg-[#faf8f3]"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center justify-between gap-2 border-b border-stone-200/70 pb-2">
                             <span className="font-mono font-bold text-[#1b241e]">{h.nombre}</span>
-                            <span className="rounded bg-white px-2 py-0.5 text-[10px] border border-[#e5dfd2]">
+                            <span className="rounded-md border border-[#e5dfd2] bg-white px-2 py-0.5 text-[10px] font-medium text-stone-600">
                               {h.nivel_riesgo}
                             </span>
                           </div>
-                          <p className="mt-1 font-mono text-[11px] text-stone-600 break-all">
-                            Args: {JSON.stringify(h.argumentos)}
-                          </p>
-                          <p className="mt-1 font-mono text-[11px] text-stone-700 break-all">
-                            Resultado: {h.resultado_resumen}
-                          </p>
+                          <p className="mt-2 font-mono text-[11px] font-semibold text-stone-500">Args:</p>
+                          <pre className="mt-0.5 whitespace-pre-wrap break-all font-mono text-[11px] text-stone-700">
+                            {JSON.stringify(h.argumentos, null, 2)}
+                          </pre>
+                          {h.es_error && (
+                            <p className="mt-2 font-mono text-[11px] text-rose-700 break-all">
+                              Error: {h.resultado_resumen}
+                            </p>
+                          )}
                         </div>
                       ))}
                     </div>
                   )}
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                      Secuencia de eventos
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleCopiarTraza}
-                      className="rounded-lg border border-[#dcd5c7] bg-[#faf8f2] px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
-                    >
-                      {trazaCopiada ? "✓ Copiada" : "Copiar JSON"}
-                    </button>
-                  </div>
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                    Secuencia de eventos
+                  </p>
                   <ol className="space-y-1.5">
                     {(resultado.traza.eventos || []).map((ev) => (
                       <li
                         key={ev.paso}
-                        className="flex items-start gap-2 rounded-lg border border-stone-100 bg-[#faf8f2] px-2.5 py-1.5 text-xs"
+                        className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                          ev.tipo === "error"
+                            ? "border-rose-200 bg-rose-50 text-rose-900"
+                            : "border-[#e5dfd2] bg-[#faf8f3]/80 text-[#1b241e]"
+                        }`}
                       >
                         <span className="font-mono font-bold text-[#c84b17]">#{ev.paso}</span>
-                        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] border border-[#e5dfd2] text-[#14281d]">
+                        <span className="shrink-0 rounded border border-[#e5dfd2] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#14281d]">
                           {ev.tipo}
                         </span>
-                        <span className="text-stone-800">{ev.titulo}</span>
+                        <span className="leading-snug">{ev.titulo}</span>
                       </li>
                     ))}
                   </ol>
                 </div>
 
-                {resultado.traza.uso_tokens && resultado.traza.uso_tokens.llamadas > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5 text-[11px] text-stone-500">
-                    <span>
-                      LLM: <strong>{resultado.traza.uso_tokens.llamadas}</strong> llamadas ·{" "}
-                      <strong>{resultado.traza.uso_tokens.tokens_entrada}</strong> in /{" "}
-                      <strong>{resultado.traza.uso_tokens.tokens_salida}</strong> out
-                    </span>
-                    {resultado.traza.errores?.length > 0 && (
-                      <span className="font-semibold text-rose-700">
-                        Errores: {resultado.traza.errores.length}
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
+                  <span className="text-[11px] text-stone-500">
+                    {resultado.traza.uso_tokens?.llamadas
+                      ? `LLM: ${resultado.traza.uso_tokens.llamadas} llamadas · ${resultado.traza.uso_tokens.tokens_entrada} in / ${resultado.traza.uso_tokens.tokens_salida} out`
+                      : "Sin llamadas LLM"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopiarTraza}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#dcd5c7] bg-[#faf8f3] px-3 py-1.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+                  >
+                    {trazaCopiada ? "✓ Copiado" : "Copiar JSON"}
+                  </button>
+                </div>
               </div>
-            )}
-          </section>
-        )}
+            )
+          )}
+        </section>
       </div>
     </div>
   );

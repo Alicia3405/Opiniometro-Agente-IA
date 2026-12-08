@@ -82,29 +82,28 @@ export default function App() {
   });
 
   return (
-    <div className="min-h-screen bg-[#f7f4ec] text-[#1b241e] lg:flex">
+    <div className="min-h-screen bg-[#f5f3ec] text-[#1b241e] lg:flex">
       {/* Sidebar Izquierdo (Bosque oscuro) */}
-      <aside className="bg-[#14281d] text-[#d9e4dd] lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:justify-between shadow-xl z-20">
+      <aside className="bg-[#102319] text-[#d9e4dd] lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col lg:justify-between shadow-xl z-20">
         <div>
-          {/* Marca */}
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#e4c173]/30 bg-[#1e3a2b] text-[#e4c173] shadow-inner">
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e4c173]/30 bg-[#183325] text-[#e4c173]">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                 </svg>
               </div>
               <div>
-                <p className="text-base font-bold tracking-wider text-[#e4c173] uppercase">
+                <p className="text-sm font-bold tracking-wider text-[#e4c173] uppercase">
                   Opiniómetro
                 </p>
-                <p className="text-[11px] text-[#9eb3a6]">Inteligencia para Restaurantes</p>
+                <p className="text-[10px] text-[#94aa9d]">Inteligencia Operativa para Restaurantes</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setMenuMovil(!menuMovil)}
-              className="rounded-lg border border-white/15 p-2 text-[#d9e4dd] lg:hidden"
+              className="rounded-lg border border-white/15 p-1.5 text-[#d9e4dd] lg:hidden"
               aria-label="Abrir menú"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -113,8 +112,7 @@ export default function App() {
             </button>
           </div>
 
-          {/* Navegación principal */}
-          <nav className={`${menuMovil ? "block" : "hidden"} space-y-1.5 px-3 py-4 lg:block`}>
+          <nav className={`${menuMovil ? "block" : "hidden"} space-y-1 px-3 py-4 lg:block`}>
             {PESTANAS.map((item) => {
               const activo = pestaña === item.id;
               return (
@@ -125,9 +123,9 @@ export default function App() {
                     setPestaña(item.id);
                     setMenuMovil(false);
                   }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition ${
                     activo
-                      ? "bg-[#c84b17] text-white shadow-md shadow-black/20"
+                      ? "bg-[#c84b17] text-white shadow-md shadow-black/25"
                       : "text-[#c8d6cd] hover:bg-white/10 hover:text-white"
                   }`}
                 >
@@ -140,32 +138,35 @@ export default function App() {
         </div>
 
         {/* Pie del sidebar */}
-        <div className="hidden border-t border-white/10 px-4 py-4 lg:block">
-          <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e4c173]/40 bg-[#1e3a2b] text-xs font-bold text-[#e4c173]">
-              KD
+        <div className="hidden border-t border-white/10 px-4 py-3.5 lg:block">
+          <div className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e4c173]/40 bg-[#183325] text-[11px] font-bold text-[#e4c173]">
+                KD
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-white">Gerente General</p>
+                <p className="truncate text-[10px] text-[#94aa9d]">Supervisión Operativa</p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-white">Gerente General</p>
-              <p className="truncate text-[11px] text-[#9eb3a6]">Supervisión Operativa</p>
-            </div>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" title="Sesión activa" />
           </div>
         </div>
       </aside>
 
       {/* Contenedor derecho principal */}
-      <div className="flex min-h-screen flex-1 flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-1 flex-col lg:pl-60">
         {/* Barra superior de contexto */}
-        <header className="sticky top-0 z-10 border-b border-[#e5dfd2] bg-[#faf8f2]/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-[#6b726c]">Opiniómetro</span>
-              <span className="text-[#b5ae9e]">/</span>
-              <h1 className="font-semibold text-[#1b241e]">{pestañaActual.tituloBarra}</h1>
+        <header className="sticky top-0 z-10 border-b border-[#e5dfd2] bg-[#faf8f3]/95 backdrop-blur">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div>
+              <h1 className="text-base font-bold text-[#1b241e] sm:text-lg">
+                {pestañaActual.tituloBarra}
+              </h1>
+              <p className="text-[11px] text-[#6b726c]">Dashboard Operativo · Opiniómetro</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {/* Fecha real */}
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e5dfd2] bg-white px-3 py-1 font-medium text-[#4a544e]">
                 <svg className="h-3.5 w-3.5 text-[#6b726c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -173,7 +174,6 @@ export default function App() {
                 Hoy, {fechaHoy}
               </span>
 
-              {/* Estado real del backend */}
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-medium ${
                   salud.estado === "ok"
@@ -204,12 +204,19 @@ export default function App() {
                   ? "API desconectada"
                   : "Verificando API..."}
               </span>
+
+              <span className="hidden items-center gap-2 rounded-full border border-[#e5dfd2] bg-white px-2.5 py-1 text-xs font-medium text-[#1b241e] sm:inline-flex">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#e5dfd2] text-[10px] font-bold text-[#14281d]">
+                  KD
+                </span>
+                Gerente General
+              </span>
             </div>
           </div>
         </header>
 
-        {/* Área de contenido */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        {/* Área de contenido amplia para soportar el diseño de 3 columnas */}
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
           {pestaña === "analizar" && <AnalizadorResenas onAuditarConAgente={abrirEnCopiloto} />}
           {pestaña === "lotes" && <AnalizadorLotes onConsultarLoteEnAgente={abrirEnCopiloto} />}
           {pestaña === "agente" && <AgenteRestaurantes borradorInicial={borradorParaAgente} />}

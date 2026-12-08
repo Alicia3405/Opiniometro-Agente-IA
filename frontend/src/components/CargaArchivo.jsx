@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 
-export default function CargaArchivo({ onProcesar, cargando, progreso }) {
+export default function CargaArchivo({ onProcesar, cargando, progreso, hayLote = false, onReiniciar }) {
   const [archivo, setArchivo] = useState(null);
   const [arrastrando, setArrastrando] = useState(false);
   const [errorLocal, setErrorLocal] = useState(null);
@@ -69,22 +69,22 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
   };
 
   return (
-    <section className="rounded-2xl border border-[#e5dfd2] border-t-4 border-t-[#14281d] bg-white p-5 shadow-sm sm:p-6">
+    <section className="flex h-full flex-col justify-between rounded-2xl border border-[#e5dfd2] bg-white p-5 shadow-xs">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-[#1b241e]">
+          <h2 className="text-base font-bold text-[#1b241e]">
             Importar Reseñas desde Excel o CSV
           </h2>
-          <p className="text-sm text-stone-500">
-            Sube un archivo con opiniones de clientes para clasificar el sentimiento en lote y detectar alertas operativas.
+          <p className="text-xs text-stone-500">
+            Sube un archivo con opiniones para clasificar el sentimiento en lote y detectar alertas.
           </p>
         </div>
-        <span className="inline-flex self-start rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600 sm:self-auto">
+        <span className="inline-flex self-start rounded-full border border-[#e5dfd2] bg-[#faf8f3] px-2.5 py-0.5 text-[11px] font-medium text-stone-600 sm:self-auto">
           .xlsx, .xls, .csv
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
         <input
           ref={inputRef}
           type="file"
@@ -100,17 +100,17 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => !cargando && inputRef.current?.click()}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition ${
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-5 text-center transition ${
             arrastrando
-              ? "border-orange-500 bg-orange-50/50"
+              ? "border-[#c84b17] bg-orange-50/50"
               : archivo
-              ? "border-stone-300 bg-stone-50/50 hover:bg-stone-50"
-              : "border-stone-300 bg-white hover:border-stone-400 hover:bg-stone-50/40"
+              ? "border-[#dcd5c7] bg-[#faf8f3] hover:bg-stone-50"
+              : "border-[#dcd5c7] bg-[#fdfcf9] hover:border-stone-400 hover:bg-[#faf8f3]"
           } ${cargando ? "cursor-not-allowed opacity-60" : ""}`}
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 text-orange-700">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fff1eb] text-[#c84b17]">
             <svg
-              className="h-6 w-6"
+              className="h-5 w-5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -124,13 +124,13 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
             </svg>
           </div>
 
-          <p className="mt-3 text-sm font-medium text-stone-800">
+          <p className="mt-2.5 text-xs font-semibold text-[#1b241e]">
             {arrastrando
               ? "Suelta el archivo aquí..."
               : "Haz clic para seleccionar o arrastra tu archivo aquí"}
           </p>
-          <p className="mt-1 text-xs text-stone-500">
-            Detecta automáticamente columnas de <strong>reseña</strong>, <strong>sucursal</strong> y <strong>fecha</strong>.
+          <p className="mt-0.5 text-[11px] text-stone-500">
+            Detecta automáticamente <strong>reseña</strong>, <strong>sucursal</strong> y <strong>fecha</strong> (.xlsx, .xls, .csv).
           </p>
         </div>
 
@@ -198,15 +198,15 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
         )}
 
         {/* Acciones */}
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <button
             type="submit"
             disabled={!archivo || cargando}
-            className="flex items-center gap-2 rounded-xl bg-[#c84b17] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a63a0e] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl bg-[#c84b17] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#a63a0e] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cargando ? (
               <>
-                <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
@@ -214,7 +214,7 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
               </>
             ) : (
               <>
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
                 <span>Analizar Archivo</span>
@@ -226,9 +226,22 @@ export default function CargaArchivo({ onProcesar, cargando, progreso }) {
             <button
               type="button"
               onClick={handleLimpiar}
-              className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+              className="rounded-xl border border-[#dcd5c7] bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
             >
               Cambiar archivo
+            </button>
+          )}
+
+          {hayLote && onReiniciar && !cargando && (
+            <button
+              type="button"
+              onClick={() => {
+                handleLimpiar();
+                onReiniciar();
+              }}
+              className="rounded-xl border border-[#dcd5c7] bg-[#faf8f3] px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+            >
+              Subir otro archivo
             </button>
           )}
         </div>
