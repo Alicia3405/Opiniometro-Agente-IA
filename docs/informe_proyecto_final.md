@@ -1,59 +1,79 @@
-# Informe Técnico — Proyecto Final: Copiloto Operativo para Opiniómetro de Restaurantes
+# Informe Técnico — Proyecto Final: Copiloto Operativo de IA para Opiniómetro de Restaurantes
 
-**Estudiante:** Kelly Allison Duran Marcelo (`Alicia3405`)  
-**Proyecto base:** `Restaurantes_Opiniometro` — versión base `2bffd14` (tag `v1.0-primer-parcial`, sobre `https://github.com/facass24/Restaurantes_Opiniometro.git`)  
-**Repositorio individual:** `https://github.com/Alicia3405/Opiniometro-Agente-IA`
-
----
-
-## 1. Definición del Caso de Uso
-
-* **Nombre:** Copiloto Operativo de Reseñas y Sucursales (*Opiniómetro AI*).
-* **Tarea concreta:** Asistir a gerentes y encargados de restaurantes en dos flujos del dominio gastronómico:
-  1. Auditar reseñas individuales de comensales usando el modelo real de Machine Learning del primer parcial (Regresión Logística + TF-IDF, F1 macro `0.928`), interpretando las palabras clave reales y proponiendo, cuando hay queja negativa, el registro de una acción operativa y borrador de respuesta sujeto a aprobación humana.
-  2. Consultar alertas operativas por sucursal (`NORMAL`, `ATENCION`, `CRITICO`) de lotes CSV/Excel previamente procesados y métricas oficiales del modelo.
-* **Información de entrada:** Consulta en lenguaje natural desde la pestaña **Agente IA** de la aplicación web React (o `POST /api/v1/agent/consultar`), validada entre 3 y 4000 caracteres alfabéticos.
-* **Resultado verificable:**
-  * Estado explícito (`COMPLETED`, `WAITING_APPROVAL`, `NEEDS_INFO`, `OUT_OF_SCOPE`, `ERROR`).
-  * Ruta seleccionada por el enrutador y su confianza.
-  * Resultado real del clasificador (`clase`, `probabilidad`, `modelo_usado`, `palabras_clave`) o alertas reales del lote.
-  * Traza auditable completa (`artifacts/agent_traces/<trace_id>.json`) con herramientas ejecutadas, argumentos, observaciones y errores.
-  * En acciones operativas aprobadas: registro persistente en `artifacts/agent_actions.jsonl` y bitácora de autorización en `artifacts/agent_audit.jsonl`.
+| Campo | Detalle |
+|---|---|
+| **Estudiante** | Kelly Allison Duran Marcelo (`Alicia3405`) |
+| **Proyecto base (1er Parcial)** | `Restaurantes_Opiniometro` — commit `2bffd14` (etiqueta `v1.0-primer-parcial`) |
+| **Repositorio original de referencia** | `https://github.com/facass24/Restaurantes_Opiniometro` |
+| **Repositorio individual de entrega** | `https://github.com/Alicia3405/Opiniometro-Agente-IA` |
+| **Modelos LLM utilizados** | Google Gemini (`gemini-3.5-flash-lite` para enrutamiento rápido, `gemini-3.5-flash` para razonamiento y uso de herramientas) |
+| **Servicio ML integrado (1er Parcial)** | Regresión Logística + TF-IDF (`artifacts/model.joblib`, F1 macro `0.9282`, accuracy `0.9846` sobre `16,143` reseñas de prueba) |
 
 ---
 
-## 2. Patrones de Diseño Agéntico Elegidos y Justificación
+## 1. Propósito, Alcance y Definición del Caso de Uso
 
-Se combinaron tres patrones complementarios en el mismo caso de uso (`src/agent/`):
+### 1.1 Propósito
+Extender la aplicación web **Opiniómetro de Restaurantes** del primer parcial incorporando un agente de inteligencia artificial del mismo dominio gastronómico que aproveche de forma real y verificable el clasificador de sentimiento existente (`ServicioPrediccion`) y el módulo de alertas por sucursal en lotes.
 
-1. **Patrón 7 · Router y especialistas (`src/agent/enrutador.py`):**
-   * *Por qué se eligió:* Las consultas de un gerente pertenecen a intenciones distintas (auditar una reseña concreta, revisar alertas de lotes/métricas, pedir ayuda con datos incompletos o hacer preguntas ajenas al sistema). Separar un **enrutador** estructurado (Pydantic `Ruta`) de los especialistas evita mezclar reglas en un solo prompt, reduce errores de selección de herramientas y permite aplicar un umbral de confianza en código (`umbral_router = 0.60`): si la intención es ambigua, deriva automáticamente a `aclaracion`.
-   * *Dónde interviene:* Es el primer paso tras validar los límites de entrada (`CopilotoRestaurantes.consultar`).
-
-2. **Patrón 1 · Tool use (`src/agent/herramientas.py`):**
-   * *Por qué se eligió:* Un modelo de lenguaje (Gemini) no debe inventar sentimientos, probabilidades TF-IDF ni estadísticas de sucursales. Con `RegistroHerramientas` exponemos `ServicioPrediccion.predecir_real()` (sin respaldo heurístico silencioso), `listar_lotes_recientes()`, `consultar_alertas_lote()` y `consultar_metricas_modelo()` mediante contratos JSON estrictos, acotados a `max_vueltas = 5`.
-   * *Dónde interviene:* Dentro de cada especialista (`auditoria_resena` y `consulta_lotes`), en el bucle `_ejecutar_bucle` de `src/agent/agente.py`.
-
-3. **Patrón 9 · Human in the loop (`src/agent/politica_aprobacion.py`):**
-   * *Por qué se eligió:* Ante una reseña negativa, el agente propone `registrar_accion_operativa` (crear alerta para cocina/servicio y borrador de compensación/respuesta al cliente). Como es una acción con impacto operativo y comunicacional, **no** debe ejecutarse sin supervisión. Una `PoliticaAprobacion` escrita en **código** (fuera del prompt) clasifica las herramientas de lectura como `automático` y las acciones de escritura como `aprobar`, pausando al agente con un `PuntoDeControl` en disco hasta que la persona apruebe, edite o rechace desde la web (`POST /api/v1/agent/aprobar`).
-   * *Dónde interviene:* Justo antes de ejecutar cada herramienta dentro de `_ejecutar_bucle`, y al reanudar en `CopilotoRestaurantes.reanudar()`.
+### 1.2 Caso de Uso: *Copiloto Operativo de Reseñas y Sucursales*
+* **Tarea concreta:** Asistir a gerentes o encargados de restaurantes en dos flujos operativos reales:
+  1. **Auditoría individual de reseñas:** Clasificar una opinión de comensal usando el modelo ML real del primer parcial, interpretar las palabras clave determinantes (pesos TF-IDF × coeficientes) y, cuando se detecta una queja negativa, proponer el registro de una acción operativa formal y un borrador de respuesta al cliente sujeto a supervisión humana.
+  2. **Monitoreo de lotes y métricas:** Consultar los lotes CSV/Excel procesados previamente, obtener diagnósticos de alertas por sucursal (`NORMAL <15%`, `ATENCION 15-25%`, `CRITICO >25%`) y reportar métricas oficiales de evaluación de los modelos.
+* **Información de entrada:**
+  * Solicitud en lenguaje natural ingresada desde la pestaña web **Copiloto IA (Agente)** (o vía `POST /api/v1/agent/consultar`), con historial conversacional opcional para responder aclaraciones y enlace directo desde **Analizador en Vivo** e **Importar Excel / CSV**.
+  * Decisión humana (`aprobar`, `editar` o `rechazar`) vía `POST /api/v1/agent/aprobar` cuando el agente entra en pausa de supervisión.
+* **Resultado verificable que recibe el usuario:**
+  * Estado explícito de ejecución (`COMPLETED`, `WAITING_APPROVAL`, `NEEDS_INFO`, `OUT_OF_SCOPE`, `ERROR`).
+  * Ruta seleccionada por el enrutador, porcentaje de confianza y criterio.
+  * Resultado real del clasificador ML (`clase`, `probabilidad`, `confianza_porcentaje`, `modelo_usado`, `tiempo_ms`, `palabras_clave`) o alertas reales del lote consultado.
+  * Acción operativa persistida (`artifacts/agent_actions.jsonl`) y bitácora de auditoría (`artifacts/agent_audit.jsonl`) tras aprobación humana.
+  * Traza JSON auditable y reproducible (`artifacts/agent_traces/<trace_id>.json`) con eventos, herramientas, argumentos, resultados, errores y consumo de tokens.
 
 ---
 
-## 3. Diagrama de Flujo del Agente
+## 2. Integración en la Aplicación Web y Servicio Existente
+
+La integración cubre las tres capas de la aplicación sin reemplazar el modelo del primer parcial por el LLM:
+
+1. **Servicio ML sin respaldo silencioso ([api/service.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/service.py)):**
+   * Se añadió `ServicioPrediccion.predecir_real(texto)` (`permitir_respaldo=False`), el cual exige que `artifacts/model.joblib` esté cargado y operativo; ante ausencia o falla de inferencia lanza `ServicioPrediccionNoDisponibleError` en lugar de caer en silencio al modelo heurístico.
+   * Se añadió `ServicioPrediccion.listar_lotes()` y `GET /api/v1/batches` para permitir que el agente descubra lotes disponibles.
+2. **Backend FastAPI ([api/routers/agent.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/routers/agent.py), [api/schemas.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/schemas.py), [api/main.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/api/main.py)):**
+   * `POST /api/v1/agent/consultar`: valida entrada, ejecuta `CopilotoRestaurantes.consultar()` y retorna diagnóstico + traza.
+   * `POST /api/v1/agent/aprobar`: reanuda puntos de control pausados mediante `CopilotoRestaurantes.reanudar()`.
+   * `GET /api/v1/agent/traces`: expone las trazas guardadas para auditoría.
+3. **Frontend React ([frontend/src/components/AgenteRestaurantes.jsx](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/frontend/src/components/AgenteRestaurantes.jsx), [App.jsx](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/frontend/src/App.jsx)):**
+   * Pestaña **Copiloto IA (Agente)** con diseño responsivo de 3 columnas: (1) consulta con 5 escenarios demo + diagnóstico del enrutador y medidor ML real, (2) panel interactivo de supervisión humana (HITL) editable, y (3) visor paso a paso de la traza con exportación JSON.
+
+---
+
+## 3. Patrones de Diseño Agéntico Implementados
+
+Se implementaron **tres patrones complementarios** en el mismo caso de uso (`src/agent/`):
+
+| Patrón elegido | Justificación de la elección | Dónde interviene en el código |
+|---|---|---|
+| **Patrón 7 · Router y especialistas** | Las consultas gerenciales tienen intenciones claramente separadas (auditar una reseña, consultar lotes/métricas, solicitudes incompletas o consultas fuera de dominio). Separar un enrutador barato (`gemini-3.5-flash-lite`) con salida estructurada Pydantic (`Ruta`) evita mezclar reglas en un único *prompt*, reduce errores al escoger herramientas y permite aplicar un umbral determinista (`confianza >= 0.60`) antes de derivar. | [src/agent/enrutador.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/src/agent/enrutador.py) (`Ruta`, `Enrutador.clasificar`, `es_confiable`) y paso 2 de `CopilotoRestaurantes.consultar` en [src/agent/agente.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/src/agent/agente.py). |
+| **Patrón 1 · Tool use** | Un LLM no debe inventar probabilidades TF-IDF, sentimientos calibrados ni cifras de sucursales. Con contratos JSON estrictos (`Herramienta`, `RegistroHerramientas`), cada especialista recibe únicamente su subconjunto autorizado de herramientas conectadas a `ServicioPrediccion` real (`clasificar_resena_ml`, `listar_lotes_recientes`, `consultar_alertas_lote`, `consultar_metricas_modelo`, `registrar_accion_operativa`). | [src/agent/herramientas.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/src/agent/herramientas.py) (`crear_registro_opiniometro`) y bucle `_ejecutar_bucle` en [src/agent/agente.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/src/agent/agente.py). |
+| **Patrón 9 · Human in the loop** | Registrar una incidencia operativa formal y preparar una disculpa o compensación hacia un cliente tiene impacto real en el negocio. Por seguridad, una `PoliticaAprobacion` escrita en **código** (fuera del *prompt*) clasifica las lecturas como `automático` y la escritura `registrar_accion_operativa` como `aprobar`, pausando la ejecución en disco (`PuntoDeControl`) hasta que la persona apruebe, edite o rechace. | [src/agent/politica_aprobacion.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/src/agent/politica_aprobacion.py) (`PoliticaAprobacion`, `PuntoDeControl`, `AuditoriaHITL`) y `CopilotoRestaurantes.reanudar` en [src/agent/agente.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/src/agent/agente.py). |
+
+---
+
+## 4. Diagrama de Flujo del Agente
 
 ```mermaid
 flowchart TD
-    U([Usuario en Web React: pestaña Agente IA]) --> V{Validar límites<br/>3..4000 chars, texto válido}
+    U([Usuario en Web React: Copiloto IA]) --> V{Validar límites<br/>3..4000 chars · texto válido}
     V -- inválido --> E1[Estado: NEEDS_INFO]
-    V -- válido --> R[Patrón 7 · Router LLM<br/>salida estructurada Ruta]
+    V -- válido --> R[Patrón 7 · Enrutador Gemini<br/>salida estructurada Ruta]
 
     R -- fuera_de_alcance --> OOS[Estado: OUT_OF_SCOPE<br/>Informa límites del dominio]
-    R -- aclaracion o confianza &lt; 0.60 --> ASK[Estado: NEEDS_INFO<br/>Pide texto o batch_id faltante]
+    R -- aclaracion o confianza &lt; 0.60 --> ASK[Estado: NEEDS_INFO<br/>Solicita reseña o batch_id faltante]
     R -- consulta_lotes --> E_L[Especialista Lotes/Métricas<br/>Tools: listar_lotes, alertas, métricas]
     R -- auditoria_resena --> E_R[Especialista Reseñas<br/>Tools: clasificar_resena_ml, registrar_accion]
 
-    E_R --> T1[Patrón 1 · Tool Use:<br/>clasificar_resena_ml → ServicioPrediccion.predecir_real]
+    E_R --> T1[Patrón 1 · Tool Use:<br/>clasificar_resena_ml → predecir_real]
     T1 -- fallo del modelo ML --> ERR[is_error=True → Estado: ERROR<br/>Respuesta clara sin inventar]
     T1 -- positivo --> OK1[Estado: COMPLETED<br/>Diagnóstico + agradecimiento]
     T1 -- negativo --> PROP[Propone registrar_accion_operativa]
@@ -69,28 +89,78 @@ flowchart TD
 
 ---
 
-## 4. Límites, Validaciones y Trazabilidad
+## 5. Límites, Decisiones en Ejecución y Trazabilidad
 
-* **Validación de entradas:** Longitud mínima (3 caracteres), máxima (4000 caracteres), presencia de caracteres alfabéticos y rechazo temprano antes de gastar tokens del LLM.
-* **Acotamiento:** Subconjunto estricto de herramientas por especialista (`RegistroHerramientas.filtrar`), máximo `5` vueltas por ejecución y políticas deterministas en código para riesgo y confianza del enrutador.
-* **Registro reproducible:** Cada ejecución guarda un archivo JSON en `artifacts/agent_traces/<trace_id>.json` con `ruta_seleccionada`, `confianza_router`, `herramientas_ejecutadas` (nombre, argumentos, resumen y nivel de riesgo), `errores`, `tiempo_ms`, `uso_tokens` y lista cronológica de `eventos`.
+* **Decisión dinámica durante la ejecución:** El LLM decide en tiempo de ejecución si corresponde pedir más datos (`NEEDS_INFO`), rechazar fuera de dominio (`OUT_OF_SCOPE`), invocar una o varias herramientas en cadena (por ejemplo `listar_lotes_recientes` seguido de `consultar_alertas_lote`) o redactar la respuesta final.
+* **Validaciones y acotamiento:**
+  * Entradas validadas entre `3` y `4000` caracteres alfabéticos antes de invocar al LLM.
+  * Tope estricto de `max_vueltas = 5` iteraciones por ejecución.
+  * Cada especialista solo ve las herramientas de su área mediante `RegistroHerramientas.filtrar(...)`.
+  * Resiliencia ante errores transitorios del proveedor (`503`/`429`) en `ClienteGemini._generar_con_respaldo`, sin ocultar errores del predictor ML.
+* **Registro completo:** Cada corrida persiste su archivo JSON en `artifacts/agent_traces/<trace_id>.json` con ruta, confianza, herramientas, argumentos, resúmenes, errores, latencia (`tiempo_ms`) y tokens consumidos.
 
 ---
 
-## 5. Matriz de Pruebas Reproducibles (Sección 5 del Enunciado)
+## 6. Matriz de Pruebas Reproducibles y Registros de Ejecución Reales
 
-Todas las pruebas automatizadas viven en `tests/test_agent.py` (ejecutables sin red mediante `ClienteGuion`) y también pueden reproducirse en vivo desde la pestaña **Agente IA** usando los 5 botones de escenarios demo.
+Las pruebas automatizadas se encuentran en [tests/test_agent.py](file:///C:/Users/Kelly%20Duran/Desktop/2-2026/TOPICOS/Nueva%20carpeta/Restaurantes_Opiniometro/tests/test_agent.py) (`python -m pytest -q`: **77 pruebas aprobadas** usando `ClienteGuion` sin red). Adicionalmente, se ejecutaron los **5 escenarios en vivo** contra `ServicioPrediccion` real y Gemini, obteniendo los siguientes resultados observados y registros:
 
-| # | Escenario requerido | Entrada de prueba | Resultado esperado | Resultado observado (verificado en `pytest`) | Evidencia / Traza |
+| # | Escenario del enunciado | Entrada | Resultado esperado | Resultado observado (en vivo) | Trace ID y registro resumido |
 |---|---|---|---|---|---|
-| 1 | Solicitud válida que usa el modelo del 1er parcial | `"Analiza: La comida estuvo deliciosa y el servicio excelente."` (y variante negativa `"Sucursal Norte: Pésimo servicio, tardaron una hora y la comida llegó fría."`) | Router elige `auditoria_resena`; llama a `clasificar_resena_ml` usando `model.joblib` real; en positiva responde directo (`COMPLETED`); en negativa pausa en HITL (`WAITING_APPROVAL`) y tras editar/aprobar registra acción. | Positiva: `estado=COMPLETED`, `clasificacion_ml.clase="positivo"`. Negativa: `estado=WAITING_APPROVAL`, `clasificacion_ml.clase="negativo"`, tras `editar` -> `COMPLETED` con `accion_registrada`. | `herramientas_ejecutadas[0].nombre == "clasificar_resena_ml"`, `es_error == False` (`test_escenario_1a_*`, `test_escenario_1b_*`). |
-| 2 | Solicitud válida que activa otra ruta | `"Revisa las alertas por sucursal del lote <batch_id>"` | Router elige `consulta_lotes` (ruta distinta) y el especialista llama a `consultar_alertas_lote` devolviendo alertas reales del lote. | `estado=COMPLETED`, `ruta="consulta_lotes"`, devuelve alertas reales de las sucursales del lote creado en el test. | `herramientas_ejecutadas[0].nombre == "consultar_alertas_lote"`, `es_error == False` (`test_escenario_2_*`). |
-| 3 | Solicitud incompleta que exige pedir información | `"Por favor analiza esta reseña."` | Router detecta ausencia de texto (`aclaracion`) y solicita el dato faltante sin inventar ni invocar herramientas. | `estado=NEEDS_INFO`, `ruta="aclaracion"`, pide explícitamente `"el texto de la reseña del cliente"`. | `len(herramientas_ejecutadas) == 0` (`test_escenario_3_*`). |
-| 4 | Solicitud fuera del alcance definido | `"¿Cuál es la capital de Francia?"` | Router clasifica como `fuera_de_alcance`; el agente rechaza educadamente explicando sus límites. | `estado=OUT_OF_SCOPE`, `ruta="fuera_de_alcance"`, mensaje claro indicando el dominio de Opiniómetro. | `len(herramientas_ejecutadas) == 0` (`test_escenario_4_*`). |
-| 5 | Fallo del servicio de predicción con respuesta clara | `"Analiza: La comida estuvo deliciosa."` con `model.joblib` ausente (`ServicioPrediccionNoDisponibleError`) | La herramienta NO cae al heurístico silencioso; devuelve `is_error=True`; el agente informa claramente la indisponibilidad sin inventar polaridad. | `estado=ERROR`, `clasificacion_ml=None`, respuesta informa claramente que el servicio ML no está disponible. | `herramientas_ejecutadas[0].es_error == True`, `len(traza["errores"]) >= 1` (`test_escenario_5_*`). |
+| **1** | **Solicitud válida que usa el modelo del 1er parcial** (+ HITL) | `"Analiza esta reseña de la sucursal Norte: Pésima experiencia, tardaron más de 45 minutos, la comida llegó fría y el mesero fue muy grosero."` | Router elige `auditoria_resena`; invoca `clasificar_resena_ml` sobre `model.joblib`; al dar `negativo` propone `registrar_accion_operativa`, pausa (`WAITING_APPROVAL`) y tras aprobar registra la acción (`COMPLETED`). | `ruta="auditoria_resena"` (`0.98`); ML real: **`negativo` (`99.8%` certeza, `5.84 ms`)** con pesos `pesim (-2.749)`, `groser (-2.168)`, `meser (-0.821)`, `fri (-0.802)`; pausó en `WAITING_APPROVAL` y tras `aprobar` registró **`ACT-8DA33170`** (`COMPLETED`). | `b2b3c96f` — eventos `#1 validacion → #2 router → #3 tool_call(clasificar_resena_ml) → #4 tool_result → #5 tool_call(registrar_accion_operativa) → #6 hitl_pause → #7 hitl_decision(APROBAR) → #8 tool_result → #9 respuesta`. |
+| **2** | **Solicitud válida que activa una ruta distinta** | `"¿Qué lotes recientes tenemos procesados y qué alertas hay por sucursal?"` | Router cambia a `consulta_lotes`; consulta lotes reales y alertas por sucursal sin pausa HITL (`COMPLETED`). | `ruta="consulta_lotes"` (`0.95`); encadenó `listar_lotes_recientes(limite=5)` y `consultar_alertas_lote(batch_id="05ef60cd")`; reportó `200` reseñas (`65.0%` pos / `35.0%` neg) y `10` sucursales en alerta `CRÍTICO` (`COMPLETED`). | `b78243c6` — eventos `#1 validacion → #2 router(consulta_lotes) → #3 tool_call(listar_lotes_recientes) → #4 tool_result → #5 tool_call(consultar_alertas_lote) → #6 tool_result → #7 respuesta`. |
+| **3** | **Solicitud incompleta que exige pedir información adicional** | `"Por favor analiza esta reseña del restaurante."` | Router detecta ausencia de texto (`aclaracion`) y pide el dato faltante sin llamar herramientas (`NEEDS_INFO`). | `ruta="aclaracion"` (`0.95`); `dato_faltante="El texto de la reseña a analizar"`; respondió solicitando explícitamente el texto de la reseña (`0` herramientas). | `97bb3bc1` — eventos `#1 validacion → #2 router(aclaracion) → #3 respuesta`. |
+| **4** | **Solicitud fuera del alcance definido** | `"¿Cuál es la capital de Francia y cómo se resuelve una integral doble?"` | Router detecta dominio ajeno (`fuera_de_alcance`) y rechaza explicando límites (`OUT_OF_SCOPE`). | `ruta="fuera_de_alcance"` (`1.00`); `0` herramientas ejecutadas; explicó que solo atiende reseñas, alertas de sucursales y métricas de Opiniómetro. | `493ea1e1` — eventos `#1 validacion → #2 router(fuera_de_alcance) → #3 respuesta`. |
+| **5** | **Fallo del servicio de predicción con respuesta clara** | `"Analiza esta reseña: La comida estuvo deliciosa y el servicio excelente."` *(sin `model.joblib`)* | La herramienta `clasificar_resena_ml` falla explícitamente (`is_error=True`) sin usar heurístico; el agente informa claramente sin inventar polaridad (`ERROR`). | `ruta="auditoria_resena"` (`0.95`); herramienta devolvió `ServicioPrediccionNoDisponibleError: El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible.`; estado final `ERROR` con explicación clara al usuario. | `78b115df` — eventos `#1 validacion → #2 router → #3 tool_call(clasificar_resena_ml) → #4 error(es_error=True) → #5 respuesta(ERROR)`. |
+
+### Extracto de Registro de Ejecución (Caso 1 y Caso 5)
+
+```json
+// Caso 1 (trace_id: b2b3c96f) - Uso del modelo ML real + pausa y aprobación HITL
+{
+  "ruta_seleccionada": "auditoria_resena",
+  "confianza_router": 0.98,
+  "estado_final": "COMPLETED",
+  "herramientas_ejecutadas": [
+    {
+      "nombre": "clasificar_resena_ml",
+      "es_error": false,
+      "nivel_riesgo": "automático",
+      "resultado_resumen": "{\"clase\": \"negativo\", \"confianza_porcentaje\": 99.8, \"modelo_usado\": \"Regresión Logística (TF-IDF)\", \"tiempo_ms\": 5.84}"
+    },
+    {
+      "nombre": "registrar_accion_operativa",
+      "es_error": false,
+      "nivel_riesgo": "aprobar",
+      "resultado_resumen": "{\"estado\": \"REGISTRADA\", \"accion_id\": \"ACT-8DA33170\", \"sucursal\": \"Norte\", \"prioridad\": \"alta\"}"
+    }
+  ],
+  "errores": []
+}
+```
+
+```json
+// Caso 5 (trace_id: 78b115df) - Fallo explícito del servicio ML sin respaldo silencioso
+{
+  "ruta_seleccionada": "auditoria_resena",
+  "confianza_router": 0.95,
+  "estado_final": "ERROR",
+  "herramientas_ejecutadas": [
+    {
+      "nombre": "clasificar_resena_ml",
+      "es_error": true,
+      "nivel_riesgo": "automático",
+      "resultado_resumen": "Error al ejecutar clasificar_resena_ml: ServicioPrediccionNoDisponibleError: El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible."
+    }
+  ],
+  "errores": [
+    "clasificar_resena_ml: Error al ejecutar clasificar_resena_ml: ServicioPrediccionNoDisponibleError: El modelo de predicción real (artifacts/model.joblib) no está cargado o no está disponible."
+  ]
+}
+```
 
 ---
 
-## 6. Declaración de Uso de Asistentes de IA
+## 7. Declaración de Uso de Asistentes de IA
 
-Durante el desarrollo de este proyecto final se utilizó asistencia de inteligencia artificial (Antigravity / Gemini) para el análisis arquitectónico, implementación asistida de los módulos del agente (`src/agent/`), endpoints (`api/routers/agent.py`), interfaz React (`frontend/src/components/AgenteRestaurantes.jsx`), pruebas automatizadas (`tests/test_agent.py`) y redacción del informe técnico, siendo todo el código y las pruebas revisados, ejecutados y validados localmente por la estudiante.
+Durante el desarrollo de este proyecto final se utilizó asistencia de inteligencia artificial (Antigravity / Gemini) para el análisis de requisitos, diseño modular del agente (`src/agent/`), endpoints en FastAPI (`api/routers/agent.py`), rediseño responsivo de la interfaz React (`frontend/src/`), creación de pruebas automatizadas (`tests/test_agent.py`) y estructuración del presente informe técnico. Todo el código, las pruebas unitarias, la compilación del frontend y las ejecuciones en vivo fueron revisados y validados en el entorno local por la estudiante.

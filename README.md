@@ -15,9 +15,11 @@ que siempre dice "positivo", saca 0,48). Detalle en `docs/resultados_experimento
 
 ## Instalación desde cero
 
+> **Versión base del proyecto:** Construido sobre el proyecto del primer parcial `Restaurantes_Opiniometro` (commit `2bffd14`, etiqueta `v1.0-primer-parcial`).
+
 ```bash
-git clone https://github.com/facass24/Restaurantes_Opiniometro.git
-cd Restaurantes_Opiniometro
+git clone https://github.com/Alicia3405/Opiniometro-Agente-IA.git
+cd Opiniometro-Agente-IA
 
 python -m venv .venv
 source .venv/bin/activate          # En Windows: .venv\Scripts\activate
@@ -110,6 +112,7 @@ pytest -q
 - `src/nlp/`: pipeline de NLP (normalización, tokenización, stop words que conservan negaciones, stemming y lematización).
 - `src/data/`: preparación del dataset.
 - `src/models/`: entrenamiento, validación cruzada, evaluación y análisis de errores.
+- `src/agent/`: Copiloto Operativo de IA (Router, Tool Use, Human in the Loop y trazas).
 - `frontend/`: interfaz web.
 - `data/`: datos (el CSV crudo no se sube; ver `data/README.md`).
 - `notebooks/`: análisis exploratorio y normalización.
@@ -126,4 +129,4 @@ las librerías están fijadas en `requirements.txt`.
 
 ## Autoría
 
-Ver `CONTRIBUCIONES.md`. Uso de asistentes de IA declarado en `docs/informe_modelado.md`.
+Ver `CONTRIBUCIONES.md`. Uso de asistentes de IA declarado en `docs/informe_proyecto_final.md` (y en `docs/informe_modelado.md` para el primer parcial).
